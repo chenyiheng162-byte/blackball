@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Blackball: a secret veto for token holders</title>
+<meta name="description" content="Token creators earn a trading tax. Blackball holds it, and lets holders block a withdrawal without anyone learning who objected. For Flap and Four.meme on BNB Chain.">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="bar">
+  <a class="brand" href="./"><img src="icon.svg" alt="" width="26" height="26">Blackball</a>
+  <nav><a href="#private">What stays private</a><a href="#launchpads">Flap and Four.meme</a><a href="live.html">Use a real vault</a></nav>
+</header>
+
+<main>
+<section class="play" aria-labelledby="title">
+  <div class="story">
+    <h1 id="title">Holders can veto what a creator spends. In secret.</h1>
+    <p class="lead">Every trade of a meme token can pay a tax to its creator. Blackball holds that money. To take any out, the creator has to ask, and three black balls from holders block it.</p>
+    <div class="ask" id="ask">
+      <p class="said" id="said">The creator wants <strong>3.8 of the 4.2 BNB</strong>.<br>Reason given: “Marketing. Trust me.”</p>
+      <p id="situation">You hold seat 4. Two other holders have already objected, so your ball decides.</p>
+      <div class="buttons" id="choices">
+        <button class="main" id="object">Drop a black ball</button>
+        <button id="pass">Let it pass</button>
+      </div>
+      <p class="status" id="status" role="status"></p>
+    </div>
+    <p class="fine">No wallet needed. This tab runs the real vault contract and makes real zero-knowledge proofs. The money, the clock and the other holders are simulated.</p>
+  </div>
+  <div class="felt">
+    <svg id="table" viewBox="0 0 560 470" role="img" aria-label="Nine seats around a table with the tax in the middle and a box with three places for black balls"></svg>
+  </div>
+</section>
+
+<section id="after" hidden>
+  <h2 id="after-title"></h2>
+  <div class="two">
+    <div>
+      <p id="after-text"></p>
+      <p>Two other holders objected as well. <strong>Click a seat on the table</strong> if you think you know which.</p>
+      <p class="guess" id="guess" role="status"></p>
+    </div>
+    <div>
+      <h3>All that the chain recorded</h3>
+      <table class="chain"><thead><tr><th>Sent by</th><th>One-time code</th><th>Seat</th></tr></thead><tbody id="txs"></tbody></table>
+      <p class="fine">One wallet that holds no tokens posted all three. The code stops a seat from voting twice and cannot be traced to it.</p>
+    </div>
+  </div>
+</section>
+
+<section id="cheat">
+  <h2>Try to break it</h2>
+  <p>Each button sends a dishonest transaction to the same contract, in this tab.</p>
+  <ul class="tries">
+    <li><button data-try="take">Creator takes the money before the ballot ends</button><output></output></li>
+    <li><button data-try="twice">Holder drops the same ball twice</button><output></output></li>
+    <li><button data-try="late">New holder takes a seat after voting began, then votes</button><output></output></li>
+    <li><button data-try="leave">Holder votes and pulls the tokens out at once</button><output></output></li>
+    <li><button data-try="forge">Someone alters a used ball to count it again</button><output></output></li>
+  </ul>
+</section>
+
+<section id="private">
+  <h2>What stays private</h2>
+  <div class="scroll"><table class="who">
+    <thead><tr><th></th><th>Everyone</th><th>Only the holder</th></tr></thead>
+    <tbody>
+      <tr><th>Who has a seat, and how many tokens a seat locks</th><td>Yes</td><td></td></tr>
+      <tr><th>What the creator asks for, and why</th><td>Yes</td><td></td></tr>
+      <tr><th>How many black balls were dropped, and when</th><td>Yes</td><td></td></tr>
+      <tr><th>Which seats dropped them</th><td>No</td><td>Yes</td></tr>
+      <tr><th>Whether a seat stayed out of it</th><td>No</td><td>Yes</td></tr>
+    </tbody>
+  </table></div>
+  <p>Secrecy matters here because objecting is awkward. The creator runs the chat, and holders who speak up can be muted or called sellers. A public vote measures who dares.</p>
+  <h3>Where it is weak</h3>
+  <ul class="plain">
+    <li>You hide among the seats. With five seats taken and three balls dropped, a guess about you is right more often than not.</li>
+    <li>Post your ball from another wallet, or have someone else post it. The vault pays them a tip. Sent from the wallet that holds your seat, it names you.</li>
+    <li>The node you connect to sees your IP address and the ball you send.</li>
+    <li>Whoever locks enough tokens for three seats can block every ask. That is the price of a veto. The seats needed can never cost more than 5% of the supply.</li>
+    <li>If nobody objects, the creator is paid. Blackball does not judge the reason.</li>
+    <li>On Flap, vaults must be upgradeable by Flap’s Guardian, so there you also trust Flap. The Four.meme template has no upgrade and no admin.</li>
+  </ul>
+</section>
+
+<section id="launchpads">
+  <h2>Works with tokens from both launchpads</h2>
+  <div class="two">
+    <article>
+      <h3>Flap</h3>
+      <p>A creator picks the Blackball factory in the vault slot of a Pool Launch. The token's own tax contract then pays the vault, and Flap's interface can show the vault from its built-in description.</p>
+      <dl id="flap"></dl>
+    </article>
+    <article>
+      <h3>Four.meme</h3>
+      <p>Blackball is a tax vault template for OpenFour. A creator enters its address under Unverified Royalty when the token is made. The template's author takes no cut.</p>
+      <dl id="openfour"></dl>
+    </article>
+  </div>
+</section>
+</main>
+<footer>
+  <p>A testnet project for the BNB Chain Privacy Hackathon. Not audited. Not affiliated with Flap or Four.meme. Built with AI assistance. The proofs are <a href="https://semaphore.pse.dev">Semaphore</a>, unmodified.</p>
+</footer>
+<script type="module" src="app.js"></script>
+</body>
+</html>

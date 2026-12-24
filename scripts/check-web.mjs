@@ -1,0 +1,200 @@
+// Opens the built site in a headless browser and uses it: the demo round, every cheat, and a real vault on a local chain.
+//   npm run web:build && npm run web:check [demo|live]
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { extname } from 'node:path';
+import puppeteer from 'puppeteer-core';
+import { encodeAbiParameters, parseEther as eth } from 'viem';
+
+const only = process.argv[2];
+const shots = process.env.SHOTS; // a folder for screenshots, if wanted
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json', '.wasm': 'application/wasm' };
+const dist = new URL('../dist/', import.meta.url);
+const site = createServer((req, res) => {
+  const path = decodeURIComponent(new URL(req.url, 'http://x').pathname).replace(/^\/+/, '') || 'index.html';
+  try {
+    if (path.includes('..')) throw new Error('no');
+    const body = readFileSync(new URL(path, dist));
+    res.writeHead(200, { 'content-type': TYPES[extname(path)] ?? 'application/octet-stream' }).end(body);
+  } catch { res.writeHead(404).end(); }
+});
+await new Promise((r) => site.listen(0, '127.0.0.1', r));
+const base = `http://127.0.0.1:${site.address().port}/`;
+const browser = await puppeteer.launch({
+  executablePath: process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  headless: true, args: ['--mute-audio', '--disable-gpu', '--no-first-run', ...(process.env.CI ? ['--no-sandbox'] : [])],
+});
+const problems = [];
+async function page(width, height) {
+  const p = await browser.newPage();
+  await p.setViewport({ width, height });
+  p.setDefaultTimeout(120_000);
+  p.on('pageerror', (e) => problems.push(e.message));
+  p.on('console', (m) => { if (m.type() === 'error') problems.push(m.text()); });
+  const outside = [];
+  p.on('request', (r) => { if (/^https?:/.test(r.url()) && !r.url().startsWith('http://127.0.0.1')) outside.push(r.url()); });
+  return Object.assign(p, { outside, shot: (name) => shots && p.screenshot({ path: `${shots}/${name}.png` }), words: (s) => p.$eval(s, (e) => e.textContent) });
+}
+const fits = (p) => p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+
+async function demo() {
+  for (const [width, height] of [[1280, 800], [375, 812]]) {
+    const p = await page(width, height);
+    await p.goto(base);
+    assert.ok(await fits(p), `no sideways scroll at ${width}`);
+    assert.ok(await p.$eval('#object', (b) => b.getBoundingClientRect().bottom <= window.innerHeight), `the main button is on the first screen at ${width}`);
+    await p.shot(`home-${width}`);
+    const from = Date.now();
+    await p.click('#object');
+    await p.waitForSelector('#after:not([hidden])');
+    console.log(`demo at ${width}px: blocked after ${((Date.now() - from) / 1000).toFixed(1)} s; ${await p.words('#status')}`);
+    assert.match(await p.words('#said'), /Blocked/);
+    assert.equal((await p.$$('#txs tr')).length, 3);
+    await p.click('[data-seat="6"]');
+    assert.match(await p.words('#guess'), /Seat 7\? The chain cannot tell/);
+    await new Promise((r) => setTimeout(r, 900));
+    await p.shot(`blocked-${width}`);
+    if (width > 800) {
+      const want = { take: 'WrongStage', twice: 'AlreadyDropped', late: 'BadProof', leave: 'BallotRunning', forge: 'BadProof' };
+      for (const [name, error] of Object.entries(want)) {
+        await p.click(`[data-try="${name}"]`);
+        await p.waitForFunction((n) => /\(\w+\)|went|Could/.test(document.querySelector(`[data-try="${n}"]`).nextElementSibling.textContent), {}, name);
+        assert.match(await p.$eval(`[data-try="${name}"]`, (b) => b.nextElementSibling.textContent), new RegExp(`Refused.*${error}`), name);
+      }
+      console.log('demo: all five cheats refused by the contract');
+    }
+    assert.ok(await fits(p), `no sideways scroll at ${width} after the round`);
+    if (shots) await p.screenshot({ path: `${shots}/full-${width}.png`, fullPage: true });
+    assert.deepEqual(p.outside, [], 'the demo contacts nobody else');
+    await p.close();
+  }
+  const p = await page(1280, 800);
+  await p.goto(base);
+  await p.click('#pass');
+  await p.waitForFunction(() => /went to the creator/.test(document.querySelector('#said').textContent));
+  assert.match(await p.words('#pot'), /^0\.38 BNB$/);
+  await p.shot('passed');
+  await p.close();
+  console.log('demo: letting it pass pays the creator');
+}
+
+async function live() {
+  const { chain } = await import('../test/chain.mjs');
+  const c = await chain();
+  // viem talks to `rpc` over HTTP, like it would to a public node.
+  const rpc = createServer(async (req, res) => {
+    const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
+    if (req.method === 'OPTIONS') return res.writeHead(204, cors).end();
+    let body = '';
+    for await (const x of req) body += x;
+    const one = async ({ id, method, params }) => {
+      try { return { jsonrpc: '2.0', id, result: await c.rpc(method, ...(params ?? [])) }; } catch (e) {
+        return { jsonrpc: '2.0', id, error: { code: e.code ?? -32000, message: e.message, data: e.data?.data ?? e.data } };
+      }
+    };
+    const q = JSON.parse(body);
+    res.writeHead(200, { ...cors, 'content-type': 'application/json' }).end(JSON.stringify(Array.isArray(q) ? await Promise.all(q.map(one)) : await one(q)));
+  });
+  await new Promise((r) => rpc.listen(0, '127.0.0.1', r));
+  const url = `http://127.0.0.1:${rpc.address().port}`;
+
+  const [, creator, poster, h1] = c.wallets;
+  const token = await c.deploy('mocks/PlayToken');
+  const wbnb = await c.deploy('mocks/PlayToken');
+  const template = await c.deploy('openfour/BlackballTaxVault', [(await c.verifier()).address, 60, wbnb.address]);
+  const funder = await c.deploy('mocks/Funder');
+  const terms = encodeAbiParameters([{ type: 'tuple', components: ['address', 'uint256', 'uint32', 'uint32', 'uint32', 'uint96'].map((type) => ({ type })) }],
+    [[creator.account.address, eth('1000'), 1, 600, 600, eth('0.01')]]);
+  const opened = await c.sent(funder.write.open([template.address, token.address, wbnb.address, terms]));
+  const vault = `0x${opened.logs.at(-1).data.slice(26)}`;
+  const v = c.at(c.abi('openfour/BlackballTaxVault'), vault);
+  await c.sent(c.wallets[0].sendTransaction({ to: vault, value: eth('2') }));
+  await c.sent(token.write.mint([c.wallets[0].account.address, eth('1000000')]));
+  await c.sent(token.write.transfer([h1.account.address, eth('1000')]));
+
+  const p = await page(1280, 900);
+  p.on('dialog', (d) => { p.asked = d.message(); d.dismiss(); });
+  await p.evaluateOnNewDocument((node, first) => {
+    let account = first;
+    const heard = [];
+    window.ethereum = {
+      on: (name, f) => name === 'accountsChanged' && heard.push(f),
+      use: (a) => { account = a; return Promise.all(heard.map((f) => f([a]))); },
+      request: async ({ method, params }) => {
+        if (method === 'eth_requestAccounts' || method === 'eth_accounts') return [account];
+        const r = await (await fetch(node, { method: 'POST', body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) })).json();
+        if (r.error) throw Object.assign(new Error(r.error.message), r.error);
+        return r.result;
+      },
+    };
+  }, url, h1.account.address);
+  const be = (w) => p.evaluate((a) => window.ethereum.use(a), w.account.address);
+  const until = (pattern) => p.waitForFunction((s) => new RegExp(s).test(document.querySelector('#status').textContent), { timeout: 60_000 }, pattern)
+    .catch(async () => { throw new Error(`waited for "${pattern}", the page says "${await p.words('#status')}"`); });
+
+  await p.goto(`${base}live.html?vault=${vault}&rpc=${encodeURIComponent(url)}`);
+  await p.waitForSelector('#vault:not([hidden])');
+  await p.click('#connect');
+  await p.waitForSelector('#sit:not([hidden])');
+  await p.click('#sit');
+  await until('Take a seat: done');
+  assert.equal(await v.read.seatsTaken(), 1);
+
+  await be(creator);
+  await p.waitForSelector('#asking:not([hidden])');
+  await p.type('#amount', '1.5');
+  await p.type('#reason', 'Marketing');
+  await p.click('#asking button');
+  await until('Ask: done');
+  await c.wait(601);
+  await be(h1);
+  await p.waitForSelector('#make:not([disabled])');
+  await p.click('#make');
+  await until('ball is ready');
+  await p.shot('live');
+  await p.click('#post');
+  await until('Not posted');
+  assert.match(p.asked, /everyone will assume/, 'posting from the seat’s own wallet is warned about');
+  await be(poster);
+  await p.click('#post');
+  await until('Post the ball: done');
+  assert.match(await p.words('#headline'), /blocked/);
+  console.log('live: sat down, asked, objected from another wallet; the vault is at stage', await v.read.stage());
+
+  await be(h1);
+  await p.waitForSelector('#leave:not([hidden]):not([disabled])');
+  await p.click('#leave');
+  await until('Leave: done');
+  assert.equal(await token.read.balanceOf([h1.account.address]), eth('1000'));
+
+  await c.wait(1300);
+  await be(creator);
+  await p.waitForSelector('#asking:not([hidden])');
+  await p.$eval('#amount', (e) => { e.value = '0.5'; });
+  await p.click('#asking button');
+  await until('Ask: done');
+  await c.wait(1201);
+  await be(poster);
+  await p.waitForSelector('#pay:not([hidden])');
+  await p.click('#pay');
+  await until('Pay: done');
+  assert.equal(await v.read.pot(), eth('1.49'));
+  console.log('live: left with every token, and an unopposed ask was paid');
+  await p.goto(`${base}live.html?vault=${token.address}&rpc=${encodeURIComponent(url)}`);
+  await p.waitForFunction(() => /no Blackball vault/.test(document.querySelector('#error').textContent));
+  rpc.close();
+}
+
+try {
+  if (only !== 'live') await demo();
+  if (only !== 'demo') await live();
+  assert.deepEqual(problems, [], 'no errors in the browser console');
+  console.log('ok');
+} catch (e) {
+  console.error(e, problems);
+  process.exitCode = 1;
+} finally {
+  await browser.close();
+  process.exit();
+}

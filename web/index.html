@@ -11,7 +11,7 @@
 <body>
 <header class="bar">
   <a class="brand" href="./"><img src="icon.svg" alt="" width="26" height="26">Blackball</a>
-  <nav><a href="#private">What stays private</a><a href="#launchpads">Flap and Four.meme</a><a href="live.html">Use a real vault</a></nav>
+  <nav><a href="#private">What stays private</a><a href="#launchpads">Flap and Four.meme</a><a href="launch.html" id="launch" hidden>Launch a token</a><a href="live.html">Use a real vault</a></nav>
 </header>
 
 <main>
@@ -79,11 +79,13 @@
   <h3>Where it is weak</h3>
   <ul class="plain">
     <li>You hide among the seats. With five seats taken and three balls dropped, a guess about you is right more often than not.</li>
+    <li>The creator can take seats too, through friends or other wallets. That cannot stop a block, because the number of balls is fixed. It does shrink the crowd you hide in, and only the creator knows by how much.</li>
     <li>Post your ball from another wallet, or have someone else post it. The vault pays them a tip. Sent from the wallet that holds your seat, it names you.</li>
     <li>The node you connect to sees your IP address and the ball you send.</li>
     <li>Whoever locks enough tokens for three seats can block every ask. That is the price of a veto. The seats needed can never cost more than 5% of the supply.</li>
+    <li>Blocked money waits in the vault. Nobody else gets it, so no holder gains by objecting. If holders block every ask, it stays there.</li>
     <li>If nobody objects, the creator is paid. Blackball does not judge the reason.</li>
-    <li>On Flap, vaults must be upgradeable by Flap’s Guardian, so there you also trust Flap. The Four.meme template has no upgrade and no admin.</li>
+    <li>On Flap, vaults must be upgradeable by Flap’s Guardian, and the Guardian may also ask on the creator’s behalf, so there you also trust Flap. The Four.meme template has no upgrade and no admin.</li>
   </ul>
 </section>
 
@@ -94,6 +96,7 @@
       <h3>Flap</h3>
       <p>A creator picks the Blackball factory in the vault slot of a Pool Launch. The token's own tax contract then pays the vault, and Flap's interface can show the vault from its built-in description.</p>
       <dl id="flap"></dl>
+      <p id="launch-here" hidden style="margin-top:14px"><a href="launch.html">Launch a testnet token with a Blackball vault</a></p>
     </article>
     <article>
       <h3>Four.meme</h3>

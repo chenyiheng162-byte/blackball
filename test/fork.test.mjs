@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { parseAbi, parseEventLogs } from 'viem';
-import { FLAP, flapRound, HOLDERS, openFourRound } from '../scripts/round.mjs';
+import { flapRound, HOLDERS, openFourRound } from '../scripts/round.mjs';
 import { chain } from './chain.mjs';
 
 const FORK_URL = process.env.FORK_URL ?? 'https://bsc-testnet-rpc.publicnode.com';
@@ -69,7 +69,6 @@ test('Flap: launch through the Portal, real tax, one ask blocked, one paid', asy
   assert.ok(Number(ctx.notes.blocked.potAfter) > Number(ctx.notes.blocked.amount), 'the money stayed');
   assert.match(await ctx.read(vault, vaultAbi, 'description'), /object in secret; 3 black balls/);
   assert.equal((await ctx.read(vault, vaultAbi, 'vaultUISchema')).vaultType, 'BlackballVault');
-  assert.ok(FLAP.portal);
   save('flap-fork.json', ctx, start);
 });
 

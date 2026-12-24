@@ -62,7 +62,7 @@ function guess(target) {
   if (!guessing || !seat || seat.classList.contains('you')) return;
   svg.querySelectorAll('.picked').forEach((s) => s.classList.remove('picked'));
   seat.classList.add('picked');
-  $('guess').textContent = `Seat ${Number(seat.dataset.seat) + 1}? The chain cannot tell you if that is right. From its records, each of the other eight seats is as likely as the next. The creator sees no more than you do.`;
+  $('guess').textContent = `Seat ${Number(seat.dataset.seat) + 1}? The chain cannot tell you if that is right. From its records, each of the other eight seats is as likely as the next.`;
 }
 svg.addEventListener('click', (e) => guess(e.target));
 svg.addEventListener('keydown', (e) => {
@@ -168,6 +168,7 @@ document.querySelectorAll('[data-try]').forEach((button) => {
 });
 
 // ─── Evidence ───
+fetch('deployments.json').then((r) => r.json()).then((d) => { $('launch').hidden = $('launch-here').hidden = !d.flapFactory; }).catch(() => {});
 const evidence = await fetch('evidence.json').then((r) => r.json()).catch(() => ({}));
 for (const [id, unit] of [['flap', 'test dollars'], ['openfour', 'test BNB']]) {
   const live = evidence[`${id}-testnet`];

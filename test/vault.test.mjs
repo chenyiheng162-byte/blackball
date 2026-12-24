@@ -86,7 +86,8 @@ describe('money', () => {
   });
 
   test('bad terms are refused', async () => {
-    for (const bad of [{ payee: zeroAddress }, { seat: 0n }, { balls: 0 }, { notice: 59 }, { ballot: 31 * DAY }]) {
+    // The last one is cheap in tokens, yet no crowd could ever drop a million balls.
+    for (const bad of [{ payee: zeroAddress }, { seat: 0n }, { balls: 0 }, { balls: 21 }, { seat: 1n, balls: 1_000_000 }, { notice: 59 }, { ballot: 31 * DAY }]) {
       await refuses(open(bad), 'BadTerms|reverted');
     }
   });
@@ -144,7 +145,7 @@ describe('black balls', () => {
     await refuses(v.drop(early), 'BadProof');
   });
 
-  test('each refusal in a row doubles the wait, and a paid ask resets it', async () => {
+  test('each refusal in a row doubles the wait, and a paid ask takes back only one doubling', async () => {
     const v = await open({ balls: 1, tip: 0n });
     await v.fund(eth('5'));
     const id = await v.sit(holders[0]);
@@ -158,10 +159,11 @@ describe('black balls', () => {
       await c.wait(61);
     }
     assert.equal(await v.vault.read.strikes(), 2);
-    await c.sent(v.by(creator).ask([eth('1'), '']));
+    // Asking for next to nothing, which nobody bothers to block, does not wipe the slate.
+    await c.sent(v.by(creator).ask([1n, '']));
     await c.wait(3 * DAY);
     await c.sent(v.by(creator).pay());
-    assert.equal(await v.vault.read.strikes(), 0);
+    assert.equal(await v.vault.read.strikes(), 1);
   });
 
   test('friendly seats do not dilute the veto', async () => {

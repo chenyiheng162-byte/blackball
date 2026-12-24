@@ -14,6 +14,8 @@ BNB Chain Privacy Hackathon, tracks: Flap (*Privacy-Powered Token Launches*) and
 
 Open the site and press **Drop a black ball**. No wallet is needed. The page runs the compiled vault contract in an Ethereum virtual machine inside the tab, and makes a real Semaphore proof on your device. The money, the clock and the other holders are simulated. Below the table are five ways to cheat; the contract refuses each one.
 
+`launch.html` launches a token through Flap's Portal on testnet, with its tax going to a new Blackball vault. It refuses terms that would leave holders without a real veto.
+
 `live.html` is the page for a real vault on BNB Chain testnet: take a seat, object, post a ball for someone else, ask, pay, leave.
 
 ```sh
@@ -22,6 +24,7 @@ npm test                 # 12 tests with real proofs, on a local chain
 npm run test:fork        # both launchpads' real contracts, on a local fork of BSC testnet
 npm run web:build        # the site, in dist/
 npm run web:check        # uses the site in headless Chrome (set CHROME to its path if not on a Mac)
+npm run web:check launch # launches a token from the launch page, on a local fork of BSC testnet
 ```
 
 Node 22.13 or newer.
@@ -33,9 +36,9 @@ Node 22.13 or newer.
 3. **The creator asks** for an amount and gives a reason. A notice period starts, in which more holders can sit down.
 4. **The ballot opens.** The set of seats is frozen. Nobody can leave, so nobody votes with borrowed tokens.
 5. **Holders object, or do nothing.** Anyone can post a ball for a voter, and the vault pays a small tip for it. The voter's own wallet never has to appear.
-6. **The ask is blocked or paid.** Once blocked, the next ask must wait, and the wait doubles with each refusal in a row, up to 32 times the first. If the ballot ends without enough balls, anyone can trigger the payment, which can only go to the creator's fixed address.
+6. **The ask is blocked or paid.** Once blocked, the next ask must wait. The wait doubles with each refusal, up to 32 times the first, and each paid ask takes back one doubling. Asking for one wei does not clear the record. If the ballot ends without enough balls, anyone can trigger the payment, which can only go to the creator's fixed address.
 
-Black balls are counted against a fixed number, not a share of the seats. A creator who fills the table with friends gains nothing. The seats needed for a block can cost at most 5% of the supply, checked at every ask.
+Black balls are counted against a fixed number, not a share of the seats. A creator who fills the table with friends cannot stop a block. The seats needed for one can cost at most 5% of the supply, checked at every ask, and a vault can demand at most 20 balls.
 
 ## Who can see what
 
@@ -57,6 +60,7 @@ What anyone can check: the balls are valid and come from different seats, the se
 | How a creator chooses it | the factory's address in the launch's `VAULT` fee slot | the template's address under Unverified Royalty (`ForwardVault`) |
 | Fee to us | none | none: `authorWallet()` is zero, which waives the 6% |
 | Who can change the code | Flap's Guardian, as Flap's rules require | nobody |
+| Who may ask | the creator, or Flap's Guardian. Only the creator's address is ever paid | the creator |
 
 `npm run test:fork` runs a full round on each, on a local fork of BSC testnet:
 
@@ -71,6 +75,9 @@ In both, five holders sit down, three object, the ask for 90% is blocked, a late
 
 - **Public testnet: not run yet.** Until `docs/evidence/` has a `-testnet.json` file, everything above ran on local forks only.
 - **You hide among the seats.** Three balls from five seats leave little doubt. The live page warns when a ballot has fewer than twice as many seats as balls needed.
+- **The creator can take seats too**, through other wallets. The crowd you hide in is then smaller than it looks, and only the creator knows by how much.
+- **Blocked money has no other way out.** It waits in the vault for an ask that holders let through. Nobody else gets it, so no holder gains by objecting. If every ask is blocked, it stays there for good.
+- **Nobody is notified.** Holders have to watch the vault, or its `Asked` event, to know that a ballot is coming.
 - **Your wallet can give you away.** A ball posted by the wallet that holds the seat names it. The live page warns about this. We run no relay service: use another wallet, or give the text to someone who will post it.
 - **Network privacy is out of scope.** The RPC node sees your IP address. Balls posted soon after each other may look related.
 - **A veto can be abused.** Whoever locks enough for the required seats can block every ask, for as long as they stay.
@@ -81,7 +88,7 @@ In both, five holders sit down, three object, the ask for 90% is blocked, a late
 
 ## Layout
 
-`contracts/BlackballVault.sol` has all the rules. The two adapters add only setup and self-description. `src/table.mjs` is the voter's side: the tree of seats, the secret and the proof. It is shared by the tests, the scripts and the site.
+`contracts/BlackballVault.sol` has all the rules. The two adapters add only setup and self-description. `src/table.mjs` is the voter's side: the tree of seats, the secret and the proof. `src/flap.mjs` builds a launch. Both are shared by the tests, the scripts and the site.
 
 Proofs: [Semaphore](https://semaphore.pse.dev) v4, its verifier and its public trusted setup, unmodified. Every proof uses tree depth 20.
 

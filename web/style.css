@@ -21,6 +21,8 @@ p{margin:0 0 12px;max-width:66ch}
 .fine{font-size:14px;color:var(--soft)}
 .buttons{display:flex;flex-wrap:wrap;gap:10px}
 button{font:inherit;font-weight:600;padding:11px 18px;border-radius:10px;border:1px solid var(--line);background:var(--paper);color:var(--ink);cursor:pointer}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 22px}
+.button{display:inline-block;font-weight:600;padding:11px 18px;border-radius:10px;background:var(--ball);color:#fff;text-decoration:none}
 button:hover:not(:disabled){border-color:var(--ink)}
 button:focus-visible,a:focus-visible,.seat:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 button:disabled{opacity:.5;cursor:default}
@@ -76,6 +78,7 @@ textarea{font:13px/1.45 ui-monospace,Menlo,monospace;min-height:96px}
   .felt{max-width:460px;width:100%;margin:0 auto}
   .lead{font-size:16px}
   .said{font-size:17px}
+  .grid{grid-template-columns:minmax(0,1fr)}
   .two{grid-template-columns:minmax(0,1fr);gap:18px}
   .tries li{grid-template-columns:minmax(0,1fr);gap:4px}
   .who td{width:84px}

@@ -23,3 +23,5 @@ jobs:
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - run: npm run test:fork
+      - run: npm run web:build
+      - run: CHROME=$(which google-chrome) npm run web:check launch

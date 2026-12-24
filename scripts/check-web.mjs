@@ -1,5 +1,5 @@
-// Opens the built site in a headless browser and uses it: the demo round, every cheat, and a real vault on a local chain.
-//   npm run web:build && npm run web:check [demo|live]
+// Opens the built site in a headless browser and uses it: the demo round, every cheat, a real vault on a local chain, and a launch on a fork.
+//   npm run web:build && npm run web:check [demo|live|launch]
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -79,10 +79,8 @@ async function demo() {
   console.log('demo: letting it pass pays the creator');
 }
 
-async function live() {
-  const { chain } = await import('../test/chain.mjs');
-  const c = await chain();
-  // viem talks to `rpc` over HTTP, like it would to a public node.
+/** The local chain over HTTP, like a public node. */
+async function serve(c) {
   const rpc = createServer(async (req, res) => {
     const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
     if (req.method === 'OPTIONS') return res.writeHead(204, cors).end();
@@ -97,8 +95,28 @@ async function live() {
     res.writeHead(200, { ...cors, 'content-type': 'application/json' }).end(JSON.stringify(Array.isArray(q) ? await Promise.all(q.map(one)) : await one(q)));
   });
   await new Promise((r) => rpc.listen(0, '127.0.0.1', r));
-  const url = `http://127.0.0.1:${rpc.address().port}`;
+  return { rpc, url: `http://127.0.0.1:${rpc.address().port}` };
+}
+/** A wallet extension that signs whatever it is asked to. */
+const inject = (p, url, account) => p.evaluateOnNewDocument((node, first) => {
+    let account = first;
+    const heard = [];
+    window.ethereum = {
+      on: (name, f) => name === 'accountsChanged' && heard.push(f),
+      use: (a) => { account = a; return Promise.all(heard.map((f) => f([a]))); },
+      request: async ({ method, params }) => {
+        if (method === 'eth_requestAccounts' || method === 'eth_accounts') return [account];
+        const r = await (await fetch(node, { method: 'POST', body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) })).json();
+        if (r.error) throw Object.assign(new Error(r.error.message), r.error);
+        return r.result;
+      },
+    };
+  }, url, account);
 
+async function live() {
+  const { chain } = await import('../test/chain.mjs');
+  const c = await chain();
+  const { url, rpc } = await serve(c);
   const [, creator, poster, h1] = c.wallets;
   const token = await c.deploy('mocks/PlayToken');
   const wbnb = await c.deploy('mocks/PlayToken');
@@ -115,20 +133,7 @@ async function live() {
 
   const p = await page(1280, 900);
   p.on('dialog', (d) => { p.asked = d.message(); d.dismiss(); });
-  await p.evaluateOnNewDocument((node, first) => {
-    let account = first;
-    const heard = [];
-    window.ethereum = {
-      on: (name, f) => name === 'accountsChanged' && heard.push(f),
-      use: (a) => { account = a; return Promise.all(heard.map((f) => f([a]))); },
-      request: async ({ method, params }) => {
-        if (method === 'eth_requestAccounts' || method === 'eth_accounts') return [account];
-        const r = await (await fetch(node, { method: 'POST', body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) })).json();
-        if (r.error) throw Object.assign(new Error(r.error.message), r.error);
-        return r.result;
-      },
-    };
-  }, url, h1.account.address);
+  await inject(p, url, h1.account.address);
   const be = (w) => p.evaluate((a) => window.ethereum.use(a), w.account.address);
   const until = (pattern) => p.waitForFunction((s) => new RegExp(s).test(document.querySelector('#status').textContent), { timeout: 60_000 }, pattern)
     .catch(async () => { throw new Error(`waited for "${pattern}", the page says "${await p.words('#status')}"`); });
@@ -186,9 +191,53 @@ async function live() {
   rpc.close();
 }
 
+/** The launch page against Flap's real Portal, on a local fork of BSC testnet. */
+async function launch() {
+  const { chain } = await import('../test/chain.mjs');
+  const { generatePrivateKey, privateKeyToAddress } = await import('viem/accounts');
+  const c = await chain(process.env.FORK_URL ?? 'https://bsc-testnet-rpc.publicnode.com');
+  await c.rpc('evm_mine');
+  const factory = await c.deploy('flap/BlackballFlapVaultFactory', [(await c.verifier()).address, 600]);
+  const creator = await c.as(privateKeyToAddress(generatePrivateKey()));
+  const { url, rpc } = await serve(c);
+  for (const width of [375, 1280]) {
+    const p = await page(width, 900);
+    await inject(p, url, creator.account.address);
+    await p.goto(`${base}launch.html?factory=${factory.address}&rpc=${encodeURIComponent(url)}`);
+    await p.waitForFunction(() => /3 seats can block an ask, by locking 3,000 tokens, 0.3%/.test(document.querySelector('#summary').textContent));
+    assert.ok(await fits(p), `no sideways scroll at ${width}`);
+    await p.shot(`launch-${width}`);
+    if (width < 800) { await p.close(); continue; }
+    const set = (id, value) => p.$eval(id, (e, x) => { e.value = x; e.dispatchEvent(new Event('input', { bubbles: true })); }, value);
+    await p.click('#connect');
+    await p.waitForSelector('#go:not([disabled])');
+    for (const [id, bad, good, why] of [['#seat', '20000', '1000', /Too expensive/], ['#balls', '1000000', '3', /from 1 to 20/]]) {
+      await set(id, bad);
+      assert.match(await p.words('#summary'), why);
+      assert.ok(await p.$('#go[disabled]'), 'terms nobody could veto cannot be launched');
+      await set(id, good);
+    }
+    await p.click('#go');
+    await p.waitForFunction(() => !document.querySelector('#done').hidden || !document.querySelector('#go').disabled)
+      .then(async () => assert.ok(await p.$('#done:not([hidden])'), `launch stopped: ${await p.words('#status')}`));
+    await p.shot('launched');
+    const [token, vault] = await p.$$eval('#facts a', (l) => l.map((x) => x.textContent));
+    assert.match(token, /7777$/);
+    const portal = c.at(c.abi('flap/vendor/IPortal'), '0x000042108465206185A077Edc3F3fd2b49060000');
+    assert.equal((await portal.read.getLaunchVault([token]))[0], vault, 'the Portal pays this vault');
+    assert.equal((await c.at(c.abi('flap/BlackballFlapVault'), vault).read.terms()).payee, creator.account.address);
+    await Promise.all([p.waitForNavigation(), p.click('#vault')]);
+    await p.waitForSelector('#vault:not([hidden])');
+    assert.match(await p.words('#facts'), /One seat1000 TRUST/);
+    console.log('launch: a token launched from the page through Flap’s Portal, and its vault opens');
+  }
+  rpc.close();
+}
+
 try {
-  if (only !== 'live') await demo();
-  if (only !== 'demo') await live();
+  if (!only || only === 'demo') await demo();
+  if (!only || only === 'live') await live();
+  if (only === 'launch') await launch(); // needs a public node
   assert.deepEqual(problems, [], 'no errors in the browser console');
   console.log('ok');
 } catch (e) {

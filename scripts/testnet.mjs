@@ -123,7 +123,9 @@ else {
     note: 'BSC testnet. All wallets are ours, so nobody was really anonymous in this run.', startedAt: state.startedAt, wallets: ctx.who, ...state.notes, tx: state.tx,
   }, null, 2)}\n`);
   const file = at('web/deployments.json');
-  writeFileSync(file, `${JSON.stringify({ ...load(file), [name]: state.notes.vault }, null, 2)}\n`);
+  writeFileSync(file, `${JSON.stringify({
+    flapFactory: state.notes.factory ?? load(file).flapFactory, vaults: { ...load(file).vaults, [name]: state.notes.vault },
+  }, null, 2)}\n`);
   console.log('complete. Now: npm run web:build');
 }
 process.exit();

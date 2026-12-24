@@ -19,18 +19,22 @@ const virtual = {
     b.onResolve({ filter: /^virtual:/ }, ({ path }) => ({ path, namespace: 'virtual' }));
     b.onLoad({ filter: /.*/, namespace: 'virtual' }, ({ path }) => ({
       loader: 'json',
-      contents: JSON.stringify(path === 'virtual:contracts' ? contracts : { vault: contracts.vault.abi }),
+      contents: JSON.stringify(path === 'virtual:contracts' ? contracts : {
+        vault: contracts.vault.abi,
+        portal: json('artifacts/contracts/flap/vendor/IPortal.sol/IPortal.json').abi,
+        factory: json('artifacts/contracts/flap/BlackballFlapVaultFactory.sol/BlackballFlapVaultFactory.json').abi,
+      }),
     }));
   },
 };
 rmSync(at('dist'), { recursive: true, force: true });
 mkdirSync(at('dist'));
 const { metafile } = await build({
-  entryPoints: { app: 'web/app.mjs', live: 'web/live.mjs', sandbox: 'web/sandbox.worker.mjs' },
+  entryPoints: { app: 'web/app.mjs', live: 'web/live.mjs', launch: 'web/launch.mjs', sandbox: 'web/sandbox.worker.mjs' },
   absWorkingDir: at('.').pathname, outdir: 'dist', bundle: true, format: 'esm', splitting: false, minify: true, target: 'es2022',
   platform: 'browser', plugins: [virtual], metafile: true, define: { 'process.env.NODE_DEBUG': 'undefined', global: 'globalThis' }, logLevel: 'warning',
 });
-for (const f of ['index.html', 'live.html', 'style.css', 'icon.svg', 'deployments.json', 'zk']) cpSync(at(`web/${f}`), at(`dist/${f}`), { recursive: true });
+for (const f of ['index.html', 'live.html', 'launch.html', 'style.css', 'icon.svg', 'deployments.json', 'zk']) cpSync(at(`web/${f}`), at(`dist/${f}`), { recursive: true });
 const evidence = Object.fromEntries(['flap-testnet', 'openfour-testnet', 'flap-fork', 'openfour-fork']
   .filter((n) => existsSync(at(`docs/evidence/${n}.json`))).map((n) => [n, json(`docs/evidence/${n}.json`)]));
 writeFileSync(at('dist/evidence.json'), JSON.stringify(evidence));

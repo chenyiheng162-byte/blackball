@@ -2,10 +2,11 @@
 // `testnet.mjs` runs it on BSC testnet and `test/fork.test.mjs` on a local fork of it, so what is rehearsed is what runs.
 import { readFileSync } from 'node:fs';
 import {
-  encodeAbiParameters, encodeDeployData, encodePacked, formatUnits, getContractAddress, keccak256, maxUint256,
+  encodeAbiParameters, encodeDeployData, encodePacked, formatUnits, keccak256, maxUint256,
   parseAbi, parseEther as eth, parseEventLogs, parseUnits, toHex, zeroAddress, zeroHash,
 } from 'viem';
 import poseidonSolidity from 'poseidon-solidity';
+import { erc20, FLAP, launchArgs, mineSalt, POOL, termsData } from '../src/flap.mjs';
 import { groupOf, makeBall, pathOf, seatIdentity } from '../src/table.mjs';
 
 const file = (path) => JSON.parse(readFileSync(new URL(`../artifacts/${path}`, import.meta.url)));
@@ -15,21 +16,9 @@ const zk = {
   zkey: new URL('../web/zk/semaphore-20.zkey', import.meta.url).pathname,
 };
 
-export const FLAP = {
-  portal: '0x000042108465206185A077Edc3F3fd2b49060000',
-  tokenImpl: '0x7777c57ff7dc441c1715b2e36fa581c48B782222',
-  // Flap's own test dollar. Anyone can mint it.
-  dollar: '0x190C989D5665a0e404B444b53CAE9AbCfb600157',
-  router: '0xc9D63ddCB9549578057EAB6A83a543DdFEE2b8c3',
-};
 const WBNB = '0xae13d989daC2f0dEbFf460aC112a837C89BAa7cd';
 const FORWARD_VAULT = keccak256(toHex('SafuSkill.ForwardVault.v1'));
 
-const erc20 = parseAbi([
-  'function mint(address,uint256)', 'function approve(address,uint256) returns (bool)',
-  'function balanceOf(address) view returns (uint256)', 'function allowance(address,address) view returns (uint256)',
-  'function totalSupply() view returns (uint256)', 'function deposit() payable',
-]);
 const router = parseAbi([
   'function swapExactTokensForTokensSupportingFeeOnTransferTokens(uint256,uint256,address[],address,uint256)',
 ]);
@@ -42,8 +31,6 @@ const processor = parseAbi([
 const SEAT = eth('1000');
 export const HOLDERS = ['h1', 'h2', 'h3', 'h4', 'h5'];
 const OBJECTORS = ['h2', 'h3', 'h5'];
-const TERMS = [{ type: 'tuple', components: ['address', 'uint256', 'uint32', 'uint32', 'uint32', 'uint96'].map((type) => ({ type })) }];
-const termsData = (o) => encodeAbiParameters(TERMS, [[o.payee, o.seat, o.balls, o.wait, o.wait, o.tip]]);
 
 /**
  * @typedef {object} Ctx
@@ -73,15 +60,6 @@ const deploy = async (ctx, label, artifact, args = []) => {
 const verifierOf = (ctx) => deploy(ctx, 'deploy Semaphore verifier',
   file('@semaphore-protocol/contracts/base/SemaphoreVerifier.sol/SemaphoreVerifier.json'));
 
-/** Flap requires token addresses to end in 7777. */
-export function mineSalt(seed) {
-  const bytecode = `0x3d602d80600a3d3981f3363d3d373d3d3d363d73${FLAP.tokenImpl.slice(2)}5af43d82803e903d91602b57fd5bf3`;
-  for (let i = 0; ; i++) {
-    const salt = keccak256(encodePacked(['string', 'uint256'], [seed, BigInt(i)]));
-    if (getContractAddress({ opcode: 'CREATE2', from: FLAP.portal, salt, bytecode }).endsWith('7777')) return salt;
-  }
-}
-
 export async function flapRound(ctx) {
   const portalAbi = own('flap/vendor/IPortal').abi;
   const vaultAbi = own('flap/BlackballFlapVault').abi;
@@ -89,21 +67,13 @@ export async function flapRound(ctx) {
   ctx.note('factory', factory);
 
   // An ordinary launch. All of the creator's tax goes to the vault that our factory makes for this token.
-  const pool = eth('3500');
-  await ctx.tx('creator: mint test dollars', 'creator', { address: FLAP.dollar, abi: erc20, functionName: 'mint', args: [ctx.who.creator, pool] });
-  await ctx.tx('creator: approve Portal', 'creator', { address: FLAP.dollar, abi: erc20, functionName: 'approve', args: [FLAP.portal, pool] });
-  const vaultData = termsData({ payee: ctx.who.creator, seat: SEAT, balls: 3, wait: ctx.wait, tip: eth('0.05') });
-  const supply = eth('1000000');
+  await ctx.tx('creator: mint test dollars', 'creator', { address: FLAP.dollar, abi: erc20, functionName: 'mint', args: [ctx.who.creator, POOL] });
+  await ctx.tx('creator: approve Portal', 'creator', { address: FLAP.dollar, abi: erc20, functionName: 'approve', args: [FLAP.portal, POOL] });
   const launched = await ctx.tx('launch through Flap Portal', 'creator', {
-    address: FLAP.portal, abi: portalAbi, functionName: 'launchTaxTokenV2', args: [{
-      name: 'Blackball Demo', symbol: 'BALL', meta: 'blackball-testnet', totalSupply: supply,
-      salt: mineSalt(`blackball ${factory}`), quoteToken: FLAP.dollar, dexId: 0, poolQuote: pool, poolToken: supply,
-      buyTaxRate: 300, sellTaxRate: 500, taxDuration: 30 * 86_400, antiFarmerDuration: 86_400,
-      feeConfigs: [{ feeType: 4, bps: 10_000, configData: encodeAbiParameters(
-        [{ type: 'tuple', components: [{ type: 'address' }, { type: 'bytes' }] }], [[factory, vaultData]]) }],
-      antiSniperMode: 0, exemptWindow: 0, exemptAddrs: [], creatorBuyQuote: 0n, extensionID: zeroHash, extensionData: '0x',
-      commissionReceiver: zeroAddress,
-    }, { target: 0, strategy: zeroAddress, amount: 0n, configData: '0x' }, { minOutputAmount: 0n, permitData: '0x' }],
+    address: FLAP.portal, abi: portalAbi, functionName: 'launchTaxTokenV2', args: launchArgs({
+      factory, name: 'Blackball Demo', symbol: 'BALL', meta: 'blackball-testnet', salt: await mineSalt(`blackball ${factory}`), buyTax: 300, sellTax: 500,
+      terms: { payee: ctx.who.creator, seat: SEAT, balls: 3, notice: ctx.wait, ballot: ctx.wait, tip: eth('0.05') },
+    }),
   });
   const [{ args: { vault, token } }] = parseEventLogs({ abi: own('flap/BlackballFlapVaultFactory').abi, logs: launched.logs, eventName: 'BlackballVaultCreated' });
   ctx.note('token', token);
@@ -152,7 +122,7 @@ export async function openFourRound(ctx, of) {
   ctx.note('template', template);
 
   const schemas = await ctx.read(of.tools, of.toolsAbi, 'getPresetEncodeSchemas', [of.presetId]);
-  const inner = termsData({ payee: ctx.who.creator, seat: SEAT, balls: 3, wait: ctx.wait, tip: eth('0.00002') });
+  const inner = termsData({ payee: ctx.who.creator, seat: SEAT, balls: 3, notice: ctx.wait, ballot: ctx.wait, tip: eth('0.00002') });
   const form = {
     founder: ctx.who.creator, buyFeeRate: '500', sellFeeRate: '500', rateFounder: '100', rateHolder: '0', rateBurn: '0', rateLiquidity: '0',
     minShare: '10000', taxVaultTypeId: FORWARD_VAULT,

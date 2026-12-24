@@ -70,6 +70,9 @@ abstract contract BlackballVault is Initializable, ReentrancyGuard {
     uint256 public constant TREE_DEPTH = 20;
     /// @notice The seats needed to block an ask may cost at most this share of the supply.
     uint256 public constant MAX_BLOCK_BPS = 500;
+    /// @notice Most black balls a vault may demand. Without this, terms with dust-sized seats and a million balls would
+    ///         pass the cost check and still never be blocked.
+    uint256 public constant MAX_BALLS = 20;
     uint256 public constant MAX_WAIT = 30 days;
     /// @dev The one thing a ball can say. Semaphore signs a message; ours is constant.
     uint256 public constant BLACK = 1;
@@ -90,7 +93,8 @@ abstract contract BlackballVault is Initializable, ReentrancyGuard {
     uint256 public askCount;
     mapping(uint256 id => Ask) internal _asks;
     mapping(uint256 id => mapping(uint256 nullifier => bool)) public ballUsed;
-    /// @notice Asks blocked in a row. Each one doubles the wait before the next ask.
+    /// @notice Goes up with each blocked ask and down by one with each paid one. Each step doubles the wait after a
+    ///         block. A paid ask does not clear it, or asking for one wei would.
     uint32 public strikes;
     uint64 public nextAskAt;
 
@@ -126,8 +130,8 @@ abstract contract BlackballVault is Initializable, ReentrancyGuard {
     function _open(address token_, address asset_, Terms memory t) internal {
         if (
             token_ == address(0) || token_ == asset_ || t.payee == address(0) || t.payee == address(this)
-                || t.seatSize == 0 || t.ballsToBlock == 0 || t.notice < minWait || t.ballot < minWait
-                || t.notice > MAX_WAIT || t.ballot > MAX_WAIT
+                || t.seatSize == 0 || t.ballsToBlock == 0 || t.ballsToBlock > MAX_BALLS || t.notice < minWait
+                || t.ballot < minWait || t.notice > MAX_WAIT || t.ballot > MAX_WAIT
         ) revert BadTerms();
         seatToken = token_;
         asset = asset_;
@@ -201,7 +205,7 @@ abstract contract BlackballVault is Initializable, ReentrancyGuard {
         uint256 id = askCount;
         Ask storage a = _asks[id];
         a.paid = true;
-        strikes = 0;
+        if (strikes != 0) --strikes;
         _send(_terms.payee, a.amount);
         emit AskPaid(id, a.amount);
     }

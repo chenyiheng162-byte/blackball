@@ -1,24 +1,16 @@
-import { createPublicClient, createWalletClient, custom, formatUnits, getAddress, http, isAddress, parseAbi, parseUnits, zeroAddress } from 'viem';
+import { formatUnits, getAddress, isAddress, parseUnits, zeroAddress } from 'viem';
 import { bscTestnet } from 'viem/chains';
 import { vault as vaultAbi } from 'virtual:abi';
+import { erc20 } from '../src/flap.mjs';
 import { groupOf, makeBall, pathOf, seatIdentity } from '../src/table.mjs';
+import { connect, node, query, send as sendTx, wallet } from './chain.mjs';
 
 const $ = (id) => document.getElementById(id);
-const query = new URLSearchParams(location.search);
-// Another node may be named only when it is on this computer: that is how the tests run this page.
-const wanted = query.get('rpc');
-const local = wanted && /^http:\/\/127\.0\.0\.1:\d+\/?$/.test(wanted) ? wanted : undefined;
-const node = createPublicClient({ chain: bscTestnet, transport: http(local ?? 'https://bsc-testnet-rpc.publicnode.com'), batch: { multicall: false } });
-const erc20 = parseAbi([
-  'function symbol() view returns (string)', 'function decimals() view returns (uint8)', 'function balanceOf(address) view returns (uint256)',
-  'function allowance(address,address) view returns (uint256)', 'function approve(address,uint256) returns (bool)',
-]);
 const STAGE = ['Nobody has asked for anything', 'An ask is waiting for its ballot', 'Voting is open', 'The ask went through', 'The ask was blocked', 'The last ask was paid'];
 const zk = { wasm: new URL('zk/semaphore-20.wasm', document.baseURI).href, zkey: new URL('zk/semaphore-20.zkey', document.baseURI).href };
 
 let v; // what the open vault looks like
 let me; // connected address
-let wallet;
 const read = (functionName, args = []) => node.readContract({ address: v.address, abi: vaultAbi, functionName, args });
 const text = (e) => {
   if (e.code === 4001 || e.cause?.code === 4001) return 'You declined it in the wallet.';
@@ -94,15 +86,8 @@ async function open(address) {
   $('vault').hidden = false;
 }
 
-/** Simulate first, so that a refusal costs nothing and comes with its reason. */
-async function send(what, address, abi, functionName, args = []) {
-  say(`${what}: checking…`);
-  const { request } = await node.simulateContract({ account: me, address, abi, functionName, args });
-  say(`${what}: confirm it in your wallet.`);
-  const hash = await wallet.writeContract(request);
-  say(`${what}: waiting for the chain…`);
-  const { status } = await node.waitForTransactionReceipt({ hash });
-  if (status !== 'success') throw new Error('the transaction failed');
+async function send(what, ...call) {
+  await sendTx(say, what, ...call);
   await refresh();
   say(`${what}: done.`);
 }
@@ -121,22 +106,14 @@ const act = (id, f) => {
 
 act('open', () => open($('address').value.trim()));
 act('connect', async () => {
-  if (!window.ethereum) throw new Error('No browser wallet found. You can still try the demo without one.');
-  const use = async ([a]) => {
-    me = a && getAddress(a);
-    wallet = me && createWalletClient({ account: me, chain: bscTestnet, transport: custom(window.ethereum) });
+  await connect(async () => {
+    me = wallet.address;
     $('who').textContent = me ? `Connected: ${me}` : '';
     await refresh();
-  };
-  const accounts = await window.ethereum.request({ method: 'eth_requestAccounts' });
-  if (Number(await window.ethereum.request({ method: 'eth_chainId' })) !== bscTestnet.id) {
-    await window.ethereum.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: '0x61' }] });
-  }
-  await use(accounts);
+  });
   $('connect').hidden = true;
-  window.ethereum.on?.('accountsChanged', use);
 });
-const secret = () => seatIdentity((message) => wallet.signMessage({ message }), v.address, bscTestnet.id);
+const secret = () => seatIdentity((message) => wallet.client.signMessage({ message }), v.address, bscTestnet.id);
 act('sit', async () => {
   say('Sign the message in your wallet. The signature is the secret for your seat.');
   const id = await secret();
@@ -172,9 +149,9 @@ act('asking', () => send('Ask', v.address, vaultAbi, 'ask', [parseUnits($('amoun
 act('pay', () => send('Pay', v.address, vaultAbi, 'pay'));
 
 const known = await fetch('deployments.json').then((r) => r.json()).catch(() => ({}));
-const links = Object.entries(known).map(([name, address]) => Object.assign(document.createElement('a'), { href: `?vault=${address}`, textContent: name }));
+const links = Object.entries(known.vaults ?? {}).map(([name, address]) => Object.assign(document.createElement('a'), { href: `?vault=${address}`, textContent: name }));
 $('known').replaceChildren(...(links.length ? ['Known vaults: ', ...links.flatMap((a, i) => (i ? [', ', a] : [a]))] : []));
-const first = query.get('vault') ?? Object.values(known)[0];
+const first = query.get('vault') ?? Object.values(known.vaults ?? {})[0];
 if (first) {
   $('address').value = first;
   await open(first).catch((e) => { $('error').textContent = text(e); });

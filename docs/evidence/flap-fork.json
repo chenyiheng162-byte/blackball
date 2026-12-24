@@ -1,19 +1,19 @@
 {
   "note": "A local fork of BSC testnet. These contracts and transactions exist on no public chain.",
-  "forkedAtBlock": 150398181,
-  "gasUsed": 19265802,
-  "factory": "0xe7ae23bcb154905a34442b5dad42ed6ed7d0c997",
-  "token": "0xB09E70d6d05492968Cd0F3cC622ca84207947777",
-  "vault": "0x5358689ba640b9321EdDecC024d6521ACffd6aB5",
+  "forkedAtBlock": 150400283,
+  "gasUsed": 19082889,
+  "factory": "0x753705670b3a1b53264c2edfef6ff8a83f1f63d5",
+  "token": "0x3D22fAd8f399a6053f55e99698f0eCF7bef17777",
+  "vault": "0x627D08ca46BA2bf773c55e06D9a09d229a48B9D6",
   "taxReceived": "161.330310094694715073",
   "blocked": {
     "amount": "145.197279085225243565",
     "balls": 3,
     "seats": 5,
-    "potAfter": "161.180310094694715073"
+    "potAfter": "161.330310094694715073"
   },
   "paid": {
     "amount": "16.133031009469471507",
-    "potAfter": "145.047279085225243566"
+    "potAfter": "145.197279085225243566"
   }
 }

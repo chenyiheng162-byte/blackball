@@ -71,13 +71,12 @@ contract BlackballTaxVault is BlackballVault, ITaxVault {
     }
 
     function moduleEncodeSchema() external pure override returns (ModuleEncodeSchema memory) {
-        ParamDescriptor[] memory p = new ParamDescriptor[](6);
+        ParamDescriptor[] memory p = new ParamDescriptor[](5);
         p[0] = ParamDescriptor("payee", "address", 0, false, "Payee", "", "Who may ask and gets paid", "", "");
         p[1] = ParamDescriptor("seatSize", "uint256", 18, false, "Seat size", "", "Tokens locked for one seat", "", "");
         p[2] = ParamDescriptor("ballsToBlock", "uint32", 0, false, "Balls to block", "3", "Seat size x this may be at most 5% of supply", "1", "");
         p[3] = ParamDescriptor("notice", "uint32", 0, false, "Notice", "86400", "Seconds before the ballot opens", "", "2592000");
         p[4] = ParamDescriptor("ballot", "uint32", 0, false, "Ballot", "172800", "Seconds the ballot is open", "", "2592000");
-        p[5] = ParamDescriptor("ballTip", "uint96", 18, true, "Ball tip", "0", "Paid from the vault to whoever posts a black ball", "", "");
         return ModuleEncodeSchema("Blackball.TaxVault", 1, p);
     }
 }

@@ -56,8 +56,8 @@ async function world() {
   const wrapped = await deploy(contracts.token);
   const template = await deploy(link(contracts.vault), [verifier, 60, wrapped]);
   const funder = await deploy(contracts.funder);
-  const terms = encodeAbiParameters([{ type: 'tuple', components: ['address', 'uint256', 'uint32', 'uint32', 'uint32', 'uint96'].map((type) => ({ type })) }],
-    [[address('creator'), eth('1000'), 3, DAY, 2 * DAY, eth('0.01')]]);
+  const terms = encodeAbiParameters([{ type: 'tuple', components: ['address', 'uint256', 'uint32', 'uint32', 'uint32'].map((type) => ({ type })) }],
+    [[address('creator'), eth('1000'), 3, DAY, 2 * DAY]]);
   w.address = await at(contracts.funder.abi, funder).send(address('deployer'), 'open', [template, w.token, wrapped, terms]);
   w.vault = at(contracts.vault.abi, w.address);
   await run(address('tax'), w.address, '0x', TAX);

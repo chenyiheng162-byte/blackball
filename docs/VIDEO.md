@@ -17,6 +17,6 @@ Record the site at 1280×800. One caption at a time, at the bottom.
 | 1:04 | `launch.html`: set the balls to 1000000, see the refusal, set 3, launch | On Flap: launch with a vault. Terms that rule out a veto are refused. |
 | 1:13 | Four.meme column, then its vault page | On Four.meme: a tax vault template for OpenFour. |
 | 1:22 | The blocked and the paid transaction on BscScan | Same rules on both. One ask blocked, a smaller one paid. |
-| 1:31 | Home page | Blackball. Holders can say no, and nobody learns who did. |
+| 1:31 | Home page | Blackball. Holders can say no without putting a name to it. |
 
 If the testnet run has not been done, replace 1:04 to 1:31 with the fork results on the page and the caption "Tested against both launchpads' real contracts, on a local fork."

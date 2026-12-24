@@ -8,7 +8,7 @@ import { chain, zk } from './chain.mjs';
 const DAY = 86_400;
 const SEAT = eth('1000');
 const TERMS = [{ type: 'tuple', components: [
-  { type: 'address' }, { type: 'uint256' }, { type: 'uint32' }, { type: 'uint32' }, { type: 'uint32' }, { type: 'uint96' },
+  { type: 'address' }, { type: 'uint256' }, { type: 'uint32' }, { type: 'uint32' }, { type: 'uint32' },
 ] }];
 const STAGE = { none: 0, notice: 1, ballot: 2, passed: 3, blocked: 4, paid: 5 };
 
@@ -29,8 +29,8 @@ before(async () => {
 after(() => setTimeout(() => process.exit(), 200).unref());
 
 const terms = (over = {}) => {
-  const t = { payee: creator.account.address, seat: SEAT, balls: 2, notice: DAY, ballot: 2 * DAY, tip: eth('0.01'), ...over };
-  return encodeAbiParameters(TERMS, [[t.payee, t.seat, t.balls, t.notice, t.ballot, t.tip]]);
+  const t = { payee: creator.account.address, seat: SEAT, balls: 2, notice: DAY, ballot: 2 * DAY, ...over };
+  return encodeAbiParameters(TERMS, [[t.payee, t.seat, t.balls, t.notice, t.ballot]]);
 };
 
 async function open(over, asset = wbnb, seatToken = token) {
@@ -62,7 +62,7 @@ describe('money', () => {
     const v = await open();
     await v.fund(eth('5'));
     await refuses(v.by(poster).ask([eth('1'), 'mine']), 'NotPayee');
-    await refuses(v.by(creator).ask([eth('5'), 'all of it, leaving nothing for tips']), 'NotEnough');
+    await refuses(v.by(creator).ask([eth('5.1'), 'more than it holds']), 'NotEnough');
     await c.sent(v.by(creator).ask([eth('4'), 'listing fee']));
     assert.equal(await v.stage(), STAGE.notice);
     await refuses(v.by(creator).ask([1n, 'second']), 'AskRunning');
@@ -93,7 +93,7 @@ describe('money', () => {
   });
 
   test('ERC-20 tax is held and paid the same way', async () => {
-    const v = await open({ tip: 0n }, quote);
+    const v = await open({}, quote);
     await c.sent(quote.write.mint([v.address, eth('7')]));
     await c.sent(v.by(creator).ask([eth('7'), 'dev']));
     await c.wait(3 * DAY);
@@ -104,7 +104,7 @@ describe('money', () => {
 });
 
 describe('black balls', () => {
-  test('enough of them block the ask; a third party posts them and is tipped', async () => {
+  test('enough of them block the ask; a third party posts them and the vault pays nothing', async () => {
     const v = await open();
     await v.fund(eth('5'));
     const ids = [];
@@ -133,8 +133,8 @@ describe('black balls', () => {
     const had = await c.pub.getBalance({ address: v.address });
     await v.drop(await v.ball(ids[2], 1n));
     assert.equal(await v.stage(), STAGE.blocked);
-    assert.equal(had - await c.pub.getBalance({ address: v.address }), eth('0.01'));
-    assert.equal(await v.vault.read.pot(), eth('4.98'), 'only two tips ever left');
+    assert.equal(await c.pub.getBalance({ address: v.address }), had);
+    assert.equal(await v.vault.read.pot(), eth('5'), 'no ball takes anything out');
     await refuses(v.drop(await v.ball(ids[3], 1n)), 'WrongStage');
     await c.wait(9 * DAY);
     await refuses(v.by(creator).pay(), 'WrongStage');
@@ -146,7 +146,7 @@ describe('black balls', () => {
   });
 
   test('each refusal in a row doubles the wait, and a paid ask takes back only one doubling', async () => {
-    const v = await open({ balls: 1, tip: 0n });
+    const v = await open({ balls: 1 });
     await v.fund(eth('5'));
     const id = await v.sit(holders[0]);
     for (const [ask, days] of [[1n, 3], [2n, 6]]) {
@@ -166,8 +166,18 @@ describe('black balls', () => {
     assert.equal(await v.vault.read.strikes(), 1);
   });
 
+  test('balls from a seat of dust take nothing out of the vault', async () => {
+    const v = await open({ seat: 1n, balls: 1 });
+    await v.fund(eth('5'));
+    const id = await v.sit(holders[0]);
+    await c.sent(v.by(creator).ask([1n, '']));
+    await c.wait(DAY);
+    await v.drop(await v.ball(id, 1n));
+    assert.equal(await v.vault.read.pot(), eth('5'));
+  });
+
   test('friendly seats do not dilute the veto', async () => {
-    const v = await open({ tip: 0n });
+    const v = await open();
     await v.fund(eth('5'));
     const a = await v.sit(holders[0]);
     const b = await v.sit(holders[1]);
@@ -182,7 +192,7 @@ describe('black balls', () => {
 
 describe('seats', () => {
   test('taken after the ballot opens, a seat has no say; during it, nobody can leave', async () => {
-    const v = await open({ tip: 0n });
+    const v = await open();
     await v.fund(eth('5'));
     const early = await v.sit(holders[0]);
     await c.sent(v.by(creator).ask([eth('1'), '']));
@@ -200,7 +210,7 @@ describe('seats', () => {
   });
 
   test('leaving returns exactly what was locked and ends the say', async () => {
-    const v = await open({ tip: 0n });
+    const v = await open();
     await v.fund(eth('5'));
     const [w0, w1] = holders;
     const gone = await v.sit(w0);
@@ -235,7 +245,7 @@ describe('seats', () => {
   });
 
   test('locked tokens always cover every seat, whatever order people come and go in', async () => {
-    const v = await open({ tip: 0n });
+    const v = await open();
     let rand = 20270115;
     const next = (n) => (rand = (rand * 48271) % 2147483647) % n;
     const sitting = new Map();

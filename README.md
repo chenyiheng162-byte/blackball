@@ -20,7 +20,7 @@ Open the site and press **Drop a black ball**. No wallet is needed. The page run
 
 ```sh
 npm ci
-npm test                 # 12 tests with real proofs, on a local chain
+npm test                 # 13 tests with real proofs, on a local chain
 npm run test:fork        # both launchpads' real contracts, on a local fork of BSC testnet
 npm run web:build        # the site, in dist/
 npm run web:check        # uses the site in headless Chrome (set CHROME to its path if not on a Mac)
@@ -35,8 +35,8 @@ Node 22.13 or newer.
 2. **Holders take seats.** A seat locks a fixed number of tokens and stores a commitment to a secret. The tokens come back when the holder leaves.
 3. **The creator asks** for an amount and gives a reason. A notice period starts, in which more holders can sit down.
 4. **The ballot opens.** The set of seats is frozen. Nobody can leave, so nobody votes with borrowed tokens.
-5. **Holders object, or do nothing.** Anyone can post a ball for a voter, and the vault pays a small tip for it. The voter's own wallet never has to appear.
-6. **The ask is blocked or paid.** Once blocked, the next ask must wait. The wait doubles with each refusal, up to 32 times the first, and each paid ask takes back one doubling. Asking for one wei does not clear the record. If the ballot ends without enough balls, anyone can trigger the payment, which can only go to the creator's fixed address.
+5. **Holders object, or do nothing.** Anyone can post a ball for a voter and pays the gas for it. The voter's own wallet never has to appear. The vault pays nothing for a ball: a reward would let the creator empty it with balls from seats of their own.
+6. **The ask is blocked or paid.** Once blocked, the next ask must wait. The wait doubles with each refusal, up to 32 times the first, and each paid ask takes back one doubling. So a tiny ask, even of one wei, cannot wipe a long record. If the ballot ends without enough balls, anyone can trigger the payment, which can only go to the creator's fixed address.
 
 Black balls are counted against a fixed number, not a share of the seats. A creator who fills the table with friends cannot stop a block. The seats needed for one can cost at most 5% of the supply, checked at every ask, and a vault can demand at most 20 balls.
 

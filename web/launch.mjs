@@ -72,7 +72,7 @@ $('launch').addEventListener('submit', async (e) => {
     const salt = await mineSalt(toHex(crypto.getRandomValues(new Uint8Array(16))));
     const receipt = await send('3 of 3, launch', FLAP.portal, [...portalAbi, ...factoryAbi.filter((x) => x.type === 'error')], 'launchTaxTokenV2', launchArgs({
       factory, name: f.name, symbol: f.symbol, meta: 'blackball-testnet', salt, buyTax: f.buyTax, sellTax: f.sellTax,
-      terms: { payee: me, seat: f.seat, balls: f.balls, notice: f.notice, ballot: f.ballot, tip: parseEther('0.05') },
+      terms: { payee: me, seat: f.seat, balls: f.balls, notice: f.notice, ballot: f.ballot },
     }));
     const [{ args: { vault, token } }] = parseEventLogs({ abi: factoryAbi, logs: receipt.logs, eventName: 'BlackballVaultCreated' });
     say('Your token is trading. Its tax goes to the vault.');

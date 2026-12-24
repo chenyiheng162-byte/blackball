@@ -73,7 +73,7 @@ async function demo() {
   await p.goto(base);
   await p.click('#pass');
   await p.waitForFunction(() => /went to the creator/.test(document.querySelector('#said').textContent));
-  assert.match(await p.words('#pot'), /^0\.38 BNB$/);
+  assert.match(await p.words('#pot'), /^0\.4 BNB$/);
   await p.shot('passed');
   await p.close();
   console.log('demo: letting it pass pays the creator');
@@ -122,8 +122,8 @@ async function live() {
   const wbnb = await c.deploy('mocks/PlayToken');
   const template = await c.deploy('openfour/BlackballTaxVault', [(await c.verifier()).address, 60, wbnb.address]);
   const funder = await c.deploy('mocks/Funder');
-  const terms = encodeAbiParameters([{ type: 'tuple', components: ['address', 'uint256', 'uint32', 'uint32', 'uint32', 'uint96'].map((type) => ({ type })) }],
-    [[creator.account.address, eth('1000'), 1, 600, 600, eth('0.01')]]);
+  const terms = encodeAbiParameters([{ type: 'tuple', components: ['address', 'uint256', 'uint32', 'uint32', 'uint32'].map((type) => ({ type })) }],
+    [[creator.account.address, eth('1000'), 1, 600, 600]]);
   const opened = await c.sent(funder.write.open([template.address, token.address, wbnb.address, terms]));
   const vault = `0x${opened.logs.at(-1).data.slice(26)}`;
   const v = c.at(c.abi('openfour/BlackballTaxVault'), vault);
@@ -184,7 +184,7 @@ async function live() {
   await p.waitForSelector('#pay:not([hidden])');
   await p.click('#pay');
   await until('Pay: done');
-  assert.equal(await v.read.pot(), eth('1.49'));
+  assert.equal(await v.read.pot(), eth('1.5'));
   console.log('live: left with every token, and an unopposed ask was paid');
   await p.goto(`${base}live.html?vault=${token.address}&rpc=${encodeURIComponent(url)}`);
   await p.waitForFunction(() => /no Blackball vault/.test(document.querySelector('#error').textContent));

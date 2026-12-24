@@ -102,7 +102,7 @@ $('object').onclick = async () => {
     svg.querySelector('#count').textContent = 'Blocked';
     svg.querySelector('#pot').textContent = bnb(r.pot);
     $('said').innerHTML = '<strong>Blocked.</strong> The creator gets nothing.';
-    $('situation').textContent = `The vault keeps the tax, less three small tips. The next ask has to wait three days, and that doubles each time.`;
+    $('situation').textContent = `The vault keeps all of the tax. The next ask has to wait three days, and that doubles each time.`;
     $('status').textContent = `Proof made in ${(r.proveMs / 1000).toFixed(1)} s on this device. The contract accepted it.`;
     $('choices').replaceChildren(again('Play again'));
     $('after').hidden = false;

@@ -19,9 +19,9 @@ export const erc20 = parseAbi([
   'function totalSupply() view returns (uint256)', 'function symbol() view returns (string)', 'function decimals() view returns (uint8)',
 ]);
 
-const TERMS = [{ type: 'tuple', components: ['address', 'uint256', 'uint32', 'uint32', 'uint32', 'uint96'].map((type) => ({ type })) }];
-/** @param {{ payee: string, seat: bigint, balls: number, notice: number, ballot: number, tip: bigint }} t */
-export const termsData = (t) => encodeAbiParameters(TERMS, [[t.payee, t.seat, t.balls, t.notice, t.ballot, t.tip]]);
+const TERMS = [{ type: 'tuple', components: ['address', 'uint256', 'uint32', 'uint32', 'uint32'].map((type) => ({ type })) }];
+/** @param {{ payee: string, seat: bigint, balls: number, notice: number, ballot: number }} t */
+export const termsData = (t) => encodeAbiParameters(TERMS, [[t.payee, t.seat, t.balls, t.notice, t.ballot]]);
 
 /** Flap requires token addresses to end in 7777. This takes about 65,000 tries, so it lets the page breathe. */
 export async function mineSalt(seed) {

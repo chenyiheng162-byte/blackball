@@ -32,8 +32,6 @@ abstract contract BlackballVault is Initializable, ReentrancyGuard {
         uint32 notice;
         /// Seconds the ballot stays open.
         uint32 ballot;
-        /// Paid from the vault to whoever posts a counted black ball, so a voter's own wallet need not pay gas.
-        uint96 ballTip;
     }
 
     struct Seat {
@@ -94,7 +92,7 @@ abstract contract BlackballVault is Initializable, ReentrancyGuard {
     mapping(uint256 id => Ask) internal _asks;
     mapping(uint256 id => mapping(uint256 nullifier => bool)) public ballUsed;
     /// @notice Goes up with each blocked ask and down by one with each paid one. Each step doubles the wait after a
-    ///         block. A paid ask does not clear it, or asking for one wei would.
+    ///         block. A paid ask takes back only one step, so asking for one wei cannot undo a long record.
     uint32 public strikes;
     uint64 public nextAskAt;
 
@@ -181,9 +179,8 @@ abstract contract BlackballVault is Initializable, ReentrancyGuard {
         if (s == Stage.Notice || s == Stage.Ballot || s == Stage.Passed) revert AskRunning();
         if (block.timestamp < nextAskAt) revert TooSoon(nextAskAt);
         Terms memory t = _terms;
-        uint256 needed = amount + uint256(t.ballTip) * t.ballsToBlock;
         uint256 available = pot();
-        if (amount == 0 || needed > available) revert NotEnough(available, needed);
+        if (amount == 0 || amount > available) revert NotEnough(available, amount);
         // Checked here because the supply is unknown when the vault is created. Terms that price holders out of a
         // veto only lock the creator out.
         uint256 blockCost = t.seatSize * t.ballsToBlock;
@@ -212,7 +209,8 @@ abstract contract BlackballVault is Initializable, ReentrancyGuard {
 
     // ─── Black balls ────────────────────────────────────────────────────────
 
-    /// @notice Drop a black ball against the current ask. Anyone may post it for the voter and collects the tip.
+    /// @notice Drop a black ball against the current ask. Anyone may post it for the voter and pays the gas. The vault
+    ///         pays nothing for a ball: a paid reward would let a creator empty it with balls from seats of their own.
     /// @param nullifier Unique per seat and ask, and unlinkable to the seat. It stops a second ball.
     /// @param proof A Semaphore v4 proof for `BLACK` with `scope(id)`.
     function blackball(uint256 nullifier, uint256[8] calldata proof) external nonReentrant {
@@ -243,7 +241,6 @@ abstract contract BlackballVault is Initializable, ReentrancyGuard {
             nextAskAt = uint64(block.timestamp + wait);
             emit AskBlocked(id, row, nextAskAt);
         }
-        if (t.ballTip != 0) _send(msg.sender, t.ballTip);
     }
 
     /// @notice What a proof for ask `id` must be scoped to. Differs per chain, vault and ask.

@@ -72,7 +72,7 @@ export async function flapRound(ctx) {
   const launched = await ctx.tx('launch through Flap Portal', 'creator', {
     address: FLAP.portal, abi: portalAbi, functionName: 'launchTaxTokenV2', args: launchArgs({
       factory, name: 'Blackball Demo', symbol: 'BALL', meta: 'blackball-testnet', salt: await mineSalt(`blackball ${factory}`), buyTax: 300, sellTax: 500,
-      terms: { payee: ctx.who.creator, seat: SEAT, balls: 3, notice: ctx.wait, ballot: ctx.wait, tip: eth('0.05') },
+      terms: { payee: ctx.who.creator, seat: SEAT, balls: 3, notice: ctx.wait, ballot: ctx.wait },
     }),
   });
   const [{ args: { vault, token } }] = parseEventLogs({ abi: own('flap/BlackballFlapVaultFactory').abi, logs: launched.logs, eventName: 'BlackballVaultCreated' });
@@ -122,7 +122,7 @@ export async function openFourRound(ctx, of) {
   ctx.note('template', template);
 
   const schemas = await ctx.read(of.tools, of.toolsAbi, 'getPresetEncodeSchemas', [of.presetId]);
-  const inner = termsData({ payee: ctx.who.creator, seat: SEAT, balls: 3, notice: ctx.wait, ballot: ctx.wait, tip: eth('0.00002') });
+  const inner = termsData({ payee: ctx.who.creator, seat: SEAT, balls: 3, notice: ctx.wait, ballot: ctx.wait });
   const form = {
     founder: ctx.who.creator, buyFeeRate: '500', sellFeeRate: '500', rateFounder: '100', rateHolder: '0', rateBurn: '0', rateLiquidity: '0',
     minShare: '10000', taxVaultTypeId: FORWARD_VAULT,

@@ -33,7 +33,7 @@ contract BlackballFlapVaultFactory is DirectLaunchVaultFactoryBase {
         (IPortalTypes.CreateTaxTokenParams memory p, Distribution memory d, bytes memory vaultData) =
             _validateLaunch(token, creator, launchKind, launchParams);
         _requireNoReserveDistribution(d);
-        if (vaultData.length != 192) revert InvalidVaultData();
+        if (vaultData.length != 160) revert InvalidVaultData();
         BlackballVault.Terms memory t = abi.decode(vaultData, (BlackballVault.Terms));
 
         // The vault checks this again on every ask. Failing here keeps a launch from locking its own creator out.
@@ -53,13 +53,12 @@ contract BlackballFlapVaultFactory is DirectLaunchVaultFactoryBase {
 
     function vaultDataSchema() public pure override returns (VaultDataSchema memory s) {
         s.description = "Holds your share of the trading tax. You ask before you withdraw; holders can block an ask in secret.";
-        s.fields = new FieldDescriptor[](6);
+        s.fields = new FieldDescriptor[](5);
         s.fields[0] = FieldDescriptor("payee", "address", "Who may ask and gets paid", 0);
         s.fields[1] = FieldDescriptor("seatSize", "uint256", "Tokens locked for one seat", 18);
         s.fields[2] = FieldDescriptor("ballsToBlock", "uint256", "Black balls that block an ask", 0);
         s.fields[3] = FieldDescriptor("notice", "uint256", "Seconds of notice before the ballot", 0);
         s.fields[4] = FieldDescriptor("ballot", "uint256", "Seconds the ballot is open", 0);
-        s.fields[5] = FieldDescriptor("ballTip", "uint256", "Tip for posting a black ball", 18);
     }
 
     function tokenCreationPolicies() public pure override returns (FactoryPolicy[] memory p) {

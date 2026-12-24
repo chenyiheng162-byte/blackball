@@ -14,7 +14,7 @@ BNB Chain Privacy Hackathon, tracks: Flap (*Privacy-Powered Token Launches*) and
 
 Open the site and press **Drop a black ball**. No wallet is needed. The page runs the compiled vault contract in an Ethereum virtual machine inside the tab, and makes a real Semaphore proof on your device. The money, the clock and the other holders are simulated. Below the table are five ways to cheat; the contract refuses each one.
 
-`launch.html` launches a token through Flap's Portal on testnet, with its tax going to a new Blackball vault. It refuses terms that would leave holders without a real veto.
+`launch.html` launches a token through Flap's Portal on testnet, with its tax going to a new Blackball vault. It refuses a block that needs more than 20 balls or seats worth more than 5% of the supply. It accepts notice and ballot periods as short as about 10 minutes, so holders must check them.
 
 `live.html` is the page for a real vault on BNB Chain testnet: take a seat, object, post a ball for someone else, ask, pay, leave.
 

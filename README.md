@@ -10,9 +10,21 @@ BNB Chain Privacy Hackathon, tracks: Flap (*Privacy-Powered Token Launches*) and
 
 > Testnet project. Not audited. Not affiliated with Flap or Four.meme.
 
-## Try it
+## Check it in three minutes
 
-Open the site and press **Drop a black ball**. No wallet is needed. The page runs the compiled vault contract in an Ethereum virtual machine inside the tab, and makes a real Semaphore proof on your device. The money, the clock and the other holders are simulated. Below the table are five ways to cheat; the contract refuses each one.
+1. **Play one round, no wallet:** <https://chenyiheng162-byte.github.io/blackball/>. Drop a black ball and block the creator. Then be the creator and try to take the money anyway: the contract refuses. Then see a smaller ask get paid. The page runs the compiled vault contract in an Ethereum virtual machine inside the tab, and makes a real Semaphore proof on your device. The money, the clock and the other holders are simulated.
+2. **Try the five ways to cheat** below the table. The contract refuses each one.
+3. **See the same two endings on BNB Chain testnet**, with our own wallets:
+
+| | Flap | Four.meme (our own copy of OpenFour) |
+|---|---|---|
+| Code | [`contracts/flap/`](contracts/flap) | [`contracts/openfour/BlackballTaxVault.sol`](contracts/openfour/BlackballTaxVault.sol) |
+| Token made | [through Flap's own Portal](https://testnet.bscscan.com/tx/0xcf4e3d08696cc2c7867cf57eb5d3256620b93407e6cb8cddb5cb277b2f7ce794) | [through OpenFour's Core code](https://testnet.bscscan.com/tx/0xc5d88d496611627398bd4b0754a377ed22b6203db8cdcfe10274ef8d6cb1b0c0) |
+| Tax reached the vault | [transaction](https://testnet.bscscan.com/tx/0x026c1c78736be7b9702915b0e3ce2b0287a2770ce1524124ed1e3c9c7831451b) | [transaction](https://testnet.bscscan.com/tx/0xfbf794bd52729dad79948b909a7058d3be6baa57b115e3a1b3566020b9563477) (most of it) |
+| Third black ball, blocked | [transaction](https://testnet.bscscan.com/tx/0xe1eec0661227a51c86ac52d7d6052e9ffc0a0187867af9c9c19579e87a53bc75) | [transaction](https://testnet.bscscan.com/tx/0xa6b9f4ec2cd4c24859e4230badbb542cdaef399694dbf6b151f02cc271cf33df) |
+| Smaller ask, paid | [transaction](https://testnet.bscscan.com/tx/0xd327212e17b1d4c0c98249ebf1f1e0f4d15c89963093bc7beb6d0b0b6d808604) | [transaction](https://testnet.bscscan.com/tx/0xaebea6da9f7934275f3d734b01d90865388435b02abdd5f25f7dbbea7387f767) |
+
+## More to try
 
 `launch.html` launches a token through Flap's Portal on testnet, with its tax going to a new Blackball vault. It refuses a block that needs more than 20 balls or seats worth more than 5% of the supply. It accepts notice and ballot periods as short as about 10 minutes, so holders must check them.
 
@@ -53,6 +65,36 @@ Black balls are counted against a fixed number, not a share of the seats. A crea
 
 What anyone can check: the balls are valid and come from different seats, the set of voters was fixed before voting, and the money moved only as the rules allow.
 
+## Who it is for
+
+- **Holders** who suspect that the tax is being drained, and do not want to be the one who says so.
+- **Creators** who want to show that they cannot quietly empty the vault. A payment that got through was open to a veto first.
+- **Launchpads.** Holding a seat means keeping tokens locked, and every ask is a public event with a deadline. We have not measured what this does to trading.
+
+## Threat model
+
+| Who | What they might try | What happens |
+|---|---|---|
+| The creator | take money without asking, during a ballot, or after a block | the contract refuses |
+| | fill the table with friends | the number of balls is fixed, so a block still works; the crowd that voters hide in shrinks |
+| | keep asking until holders tire | the wait doubles with each refusal, up to 32 times the first |
+| | find out who objected | the chain shows the ball, its one-time code and the wallet that posted it, not the seat |
+| A holder | vote twice, vote with borrowed tokens, or sit down after voting began | the contract refuses |
+| | block every ask | possible, for whoever locks enough tokens for the seats needed |
+| Whoever posts a ball for you | change it, or use it again | the contract refuses |
+| | not post it, or tell others that it came from you | possible: choose someone you trust, or use another wallet |
+| Flap's Guardian | upgrade the vault | possible on Flap, by Flap's rules. The OpenFour template has no upgrade |
+
+We rely on Semaphore's circuit and trusted setup. The rest of what can go wrong is under [limits](#not-done-and-limits).
+
+## Prior work, and what is new
+
+Clubs have voted with black balls for centuries, and [Semaphore](https://semaphore.pse.dev) already gives anonymous, one-per-member signals. Payments that go through unless someone objects are also known from DAO tools. We have not found the three combined over a meme token's trading tax, but did not search exhaustively. What we added:
+
+- a vault that fits the tax path of both launchpads without changing the token;
+- a fixed number of balls rather than a share of the votes, so a creator gains nothing by filling the table;
+- a wait that doubles with each refusal, so a creator cannot keep asking every few days.
+
 ## The two launchpads
 
 | | Flap | Four.meme |
@@ -74,7 +116,7 @@ In both, five holders sit down, three object, the ask for 90% is blocked, a late
 
 ## On BSC testnet
 
-Both rounds ran on the public testnet on 2026-12-24. All eight wallets are ours, so nobody was really anonymous.
+Both rounds ran on the public testnet on 2026-12-24. The creator, the holders and the poster are all wallets of ours, so nobody was really anonymous.
 
 ### Flap
 
@@ -82,7 +124,7 @@ Both rounds ran on the public testnet on 2026-12-24. All eight wallets are ours,
 - Token launched through Flap's Portal [`0xc4522767F55D9090c4Eb534829D89c4336a97777`](https://testnet.bscscan.com/address/0xc4522767F55D9090c4Eb534829D89c4336a97777)
 - Its vault [`0x900fEfA7587CaEE77426AFf89b47cC34D6DDE229`](https://testnet.bscscan.com/address/0x900fEfA7587CaEE77426AFf89b47cC34D6DDE229)
 
-[Launch](https://testnet.bscscan.com/tx/0xcf4e3d08696cc2c7867cf57eb5d3256620b93407e6cb8cddb5cb277b2f7ce794), [tax dispatched to the vault](https://testnet.bscscan.com/tx/0x2a220c1caf4e599c4ff7c862e337bdb95dfbc4e5c72141f990a6958558e6b652) (161.33 test dollars), five seats taken, [ask for 90%](https://testnet.bscscan.com/tx/0x70d432d252172cf2ca49ccb490cc8fd98b959ca4440000af7a95a7758c10dce2), three black balls posted by a wallet with no seat ([1](https://testnet.bscscan.com/tx/0x57adf62b052c7392528a73464a8c7b0ef900fa3f27267ba3e0c42d5928184c1d), [2](https://testnet.bscscan.com/tx/0x8c72e37cfbea68627f1ddafc8533d2bcf4819708299d11cc3fa4df97aa35684e), [3](https://testnet.bscscan.com/tx/0xe1eec0661227a51c86ac52d7d6052e9ffc0a0187867af9c9c19579e87a53bc75)), which blocked it. Then [ask for 10%](https://testnet.bscscan.com/tx/0x3bf9a4cd2170c0e810e3fb4f6f5ce4eef498b14fdeeb4e5417e8828fc1555d75), nobody objected, [paid](https://testnet.bscscan.com/tx/0xd327212e17b1d4c0c98249ebf1f1e0f4d15c89963093bc7beb6d0b0b6d808604) (16.13 test dollars), and [one holder left](https://testnet.bscscan.com/tx/0xa36a206cb95e39649b21e88d8c66222b9e707c9f629f88dd4216a1191743844f) with every token. All of them are listed in [`docs/evidence/flap-testnet.json`](docs/evidence/flap-testnet.json).
+[Launch](https://testnet.bscscan.com/tx/0xcf4e3d08696cc2c7867cf57eb5d3256620b93407e6cb8cddb5cb277b2f7ce794), [tax reaches the vault](https://testnet.bscscan.com/tx/0x026c1c78736be7b9702915b0e3ce2b0287a2770ce1524124ed1e3c9c7831451b) (161.33 test dollars, passed on by a wallet that is not ours, one block before our own call), five seats taken, [ask for 90%](https://testnet.bscscan.com/tx/0x70d432d252172cf2ca49ccb490cc8fd98b959ca4440000af7a95a7758c10dce2), three black balls posted by a wallet with no seat ([1](https://testnet.bscscan.com/tx/0x57adf62b052c7392528a73464a8c7b0ef900fa3f27267ba3e0c42d5928184c1d), [2](https://testnet.bscscan.com/tx/0x8c72e37cfbea68627f1ddafc8533d2bcf4819708299d11cc3fa4df97aa35684e), [3](https://testnet.bscscan.com/tx/0xe1eec0661227a51c86ac52d7d6052e9ffc0a0187867af9c9c19579e87a53bc75)), which blocked it. Then [ask for 10%](https://testnet.bscscan.com/tx/0x3bf9a4cd2170c0e810e3fb4f6f5ce4eef498b14fdeeb4e5417e8828fc1555d75), nobody objected, [paid](https://testnet.bscscan.com/tx/0xd327212e17b1d4c0c98249ebf1f1e0f4d15c89963093bc7beb6d0b0b6d808604) (16.13 test dollars), and [one holder left](https://testnet.bscscan.com/tx/0xa36a206cb95e39649b21e88d8c66222b9e707c9f629f88dd4216a1191743844f) with every token. All of them are listed in [`docs/evidence/flap-testnet.json`](docs/evidence/flap-testnet.json).
 
 ### Four.meme (OpenFour)
 
@@ -93,7 +135,7 @@ This ran on **our own copy of OpenFour**, not on Four.meme's deployment: new pro
 - Token [`0xeB515A51Ea2E0CB96597Ac9d064220346eDc3101`](https://testnet.bscscan.com/address/0xeB515A51Ea2E0CB96597Ac9d064220346eDc3101)
 - Its vault [`0xA9826bc6a5826b520Fe1700b6Bf5C4019874aff4`](https://testnet.bscscan.com/address/0xA9826bc6a5826b520Fe1700b6Bf5C4019874aff4)
 
-[Token created through Core](https://testnet.bscscan.com/tx/0xc5d88d496611627398bd4b0754a377ed22b6203db8cdcfe10274ef8d6cb1b0c0), [tax passed to the vault](https://testnet.bscscan.com/tx/0xfbf794bd52729dad79948b909a7058d3be6baa57b115e3a1b3566020b9563477) (0.000212 test BNB), [ask for 90%](https://testnet.bscscan.com/tx/0x5c45b910070679e3591e8a6d0e347d37e196df95d59983eacf69eeb5e0a9f737), three black balls ([1](https://testnet.bscscan.com/tx/0xe3d21ba1be5f8cd6996ae023d2d1ed92b33918801f2fd396eca9fa17ad2b2217), [2](https://testnet.bscscan.com/tx/0x95179c1700945a8a13ce6c51f5ad80ca7e0642bb74ffa3971db62875aeb58974), [3](https://testnet.bscscan.com/tx/0xa6b9f4ec2cd4c24859e4230badbb542cdaef399694dbf6b151f02cc271cf33df)) blocked it. Then [ask for 10%](https://testnet.bscscan.com/tx/0x34d496332f73de5a093690a5c341c2fa41458e211bd72305b34e3735c0b7f8e4), [paid](https://testnet.bscscan.com/tx/0xaebea6da9f7934275f3d734b01d90865388435b02abdd5f25f7dbbea7387f767) (0.000021 test BNB), and [one holder left](https://testnet.bscscan.com/tx/0xd7c47ad2f23ae9239b4461a6fb0c1eede7b6e9f1554cd1e7d2393cf9f192f9e6). All in [`docs/evidence/openfour-testnet.json`](docs/evidence/openfour-testnet.json).
+[Token created through Core](https://testnet.bscscan.com/tx/0xc5d88d496611627398bd4b0754a377ed22b6203db8cdcfe10274ef8d6cb1b0c0), [tax passed to the vault](https://testnet.bscscan.com/tx/0xfbf794bd52729dad79948b909a7058d3be6baa57b115e3a1b3566020b9563477) (0.000142 test BNB; the other 0.000071 had come in with five of the buys), [ask for 90%](https://testnet.bscscan.com/tx/0x5c45b910070679e3591e8a6d0e347d37e196df95d59983eacf69eeb5e0a9f737), three black balls ([1](https://testnet.bscscan.com/tx/0xe3d21ba1be5f8cd6996ae023d2d1ed92b33918801f2fd396eca9fa17ad2b2217), [2](https://testnet.bscscan.com/tx/0x95179c1700945a8a13ce6c51f5ad80ca7e0642bb74ffa3971db62875aeb58974), [3](https://testnet.bscscan.com/tx/0xa6b9f4ec2cd4c24859e4230badbb542cdaef399694dbf6b151f02cc271cf33df)) blocked it. Then [ask for 10%](https://testnet.bscscan.com/tx/0x34d496332f73de5a093690a5c341c2fa41458e211bd72305b34e3735c0b7f8e4), [paid](https://testnet.bscscan.com/tx/0xaebea6da9f7934275f3d734b01d90865388435b02abdd5f25f7dbbea7387f767) (0.000021 test BNB), and [one holder left](https://testnet.bscscan.com/tx/0xd7c47ad2f23ae9239b4461a6fb0c1eede7b6e9f1554cd1e7d2393cf9f192f9e6). All in [`docs/evidence/openfour-testnet.json`](docs/evidence/openfour-testnet.json).
 
 ## Not done, and limits
 
@@ -108,9 +150,20 @@ This ran on **our own copy of OpenFour**, not on Four.meme's deployment: new pro
 - **The secret is a wallet signature.** You can recover it on any device, and so can a fake site that gets you to sign the same message. It would learn how you voted and could vote for you. It could not take your tokens.
 - **The creator still sets the terms**, and is paid if nobody objects. Holders must read the seat size and the periods before they rely on them.
 - **Only the tax is covered**, not tokens the creator bought or received. The creator can also choose another vault for the next token.
+- **Misuse.** A creator could seat only friends and point to a vault that nobody would ever block. The live page shows how many seats are taken, but nobody can see who is behind them.
 - Neither launchpad has reviewed or listed these contracts. On BNB Chain mainnet, Flap must first enable a factory.
 
-## Layout
+## Next milestone
+
+One round on Four.meme's own OpenFour deployment, which needs a token approved by its signer, and an outside review of the vault. After that, a relay, so that a holder does not need a second wallet. None of this has started.
+
+## Architecture
+
+```
+trade -> token's tax -> launchpad's tax contract -> vault -> creator (only after a ballot)
+                                                      ^
+holder's browser: secret + tree of seats -> proof -> any wallet posts it
+```
 
 `contracts/BlackballVault.sol` has all the rules. The two adapters add only setup and self-description. `src/table.mjs` is the voter's side: the tree of seats, the secret and the proof. `src/flap.mjs` builds a launch. Both are shared by the tests, the scripts and the site.
 

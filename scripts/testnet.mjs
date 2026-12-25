@@ -64,7 +64,7 @@ const ctx = {
       const gas = request.data || request.to
         ? await pub.estimateGas({ account: wallets[who].account, ...request })
         : await pub.estimateContractGas({ account: wallets[who].account, ...request });
-      const send = { ...request, gas: gas * 13n / 10n };
+      const send = { ...request, gas: gas * 13n / 10n, gasPrice: 100_000_000n }; // some public nodes quote 0, which strands the transaction
       const hash = await (request.data || request.to ? wallets[who].sendTransaction(send) : wallets[who].writeContract(send));
       state.tx[label] = { hash, from: who };
       save();

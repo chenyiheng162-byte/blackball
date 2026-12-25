@@ -1,5 +1,7 @@
 # Video (1:12, captions only, no voice)
 
+[demo.mp4](demo.mp4), also served by the site as `demo.mp4`.
+
 Recorded headless at 1280x800 from the built site. One caption at a time, under the page.
 
 | Time | On screen | Caption |

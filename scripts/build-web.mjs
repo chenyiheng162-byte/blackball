@@ -39,6 +39,7 @@ const evidence = Object.fromEntries(['flap-testnet', 'openfour-testnet', 'flap-f
   .filter((n) => existsSync(at(`docs/evidence/${n}.json`))).map((n) => [n, json(`docs/evidence/${n}.json`)]));
 writeFileSync(at('dist/evidence.json'), JSON.stringify(evidence));
 writeFileSync(at('dist/.nojekyll'), '');
+if (existsSync(at('docs/demo.mp4'))) cpSync(at('docs/demo.mp4'), at('dist/demo.mp4'));
 // The built files travel with their licenses: snarkjs is GPL-3.0.
 for (const [from, to] of [['LICENSE', 'LICENSE'], ['NOTICE.md', 'NOTICE.md'], ['node_modules/snarkjs/COPYING', 'COPYING']]) cpSync(at(from), at(`dist/${to}`));
 for (const [file, { bytes }] of Object.entries(metafile.outputs)) console.log(file, `${Math.round(bytes / 1024)} KB`);

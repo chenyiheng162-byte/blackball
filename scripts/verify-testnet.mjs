@@ -2,9 +2,11 @@
 //   npm run verify:testnet        (RPC_URL=… to use another BSC testnet node)
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import poseidonSolidity from 'poseidon-solidity';
 import { createPublicClient, formatUnits, getAddress, http, parseAbi, parseEventLogs, slice } from 'viem';
 import { bscTestnet } from 'viem/chains';
 
+const { PoseidonT3 } = poseidonSolidity;
 const node = createPublicClient({ chain: bscTestnet, transport: http(process.env.RPC_URL ?? 'https://bsc-testnet-rpc.publicnode.com', { timeout: 30_000, retryCount: 5, retryDelay: 1_000 }) });
 const vaultAbi = parseAbi([
   'event SeatTaken(uint256 indexed index, address indexed holder, uint256 commitment)',
@@ -54,6 +56,10 @@ async function sameCode(address, path) {
   const filled = [...Object.values(built.immutableReferences ?? {}), ...Object.values(built.deployedLinkReferences ?? {}).flatMap(Object.values)].flat();
   const here = Buffer.from(built.deployedBytecode.slice(2).replace(/__\$\w{34}\$__/g, '0'.repeat(40)), 'hex');
   assert.equal(there.length, here.length, `${name}: code length`);
+  // The one library linked in, poseidon-solidity's PoseidonT3: it is deployed with CREATE2, so its address stands for its code.
+  for (const { start } of Object.values(built.deployedLinkReferences ?? {}).flatMap(Object.values).flat()) {
+    assert.equal(getAddress(`0x${there.subarray(start, start + 20).toString('hex')}`), getAddress(PoseidonT3.address), `${name}: linked library`);
+  }
   assert.equal(here.subarray(-53, -43).toString('hex'), 'a2646970667358221220', `${name}: the notes are where they should be`);
   for (const { start, length } of [...filled, { start: here.length - 43, length: 32 }]) { there.fill(0, start, start + length); here.fill(0, start, start + length); }
   assert.ok(there.equals(here), `${name}: code`);

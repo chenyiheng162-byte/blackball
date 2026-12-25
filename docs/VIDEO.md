@@ -1,22 +1,20 @@
-# Video script (about 95 seconds, captions only, no voice)
+# Video (1:12, captions only, no voice)
 
-Record the site at 1280×800. One caption at a time, at the bottom.
+Recorded headless at 1280x800 from the built site. One caption at a time, under the page.
 
 | Time | On screen | Caption |
 |---|---|---|
-| 0:00 | The table, 4.2 BNB in the middle | Meme token creators earn a tax on every trade. |
-| 0:05 | The ask | This creator wants 3.8 of 4.2 BNB. "Marketing. Trust me." |
-| 0:10 | Pointer on seat "You" | You could object in the chat. The creator runs the chat. |
-| 0:15 | Press "Drop a black ball" | Or drop a black ball. |
-| 0:19 | The ball falls, "Blocked" | Three balls block the ask. The money stays. |
-| 0:25 | "Who was it?", the list of records | The creator wants names. The chain has none. |
-| 0:31 | Click two seats | Each ball proves "I have a seat". Not which one. |
-| 0:38 | Press all five cheats in turn | Vote twice, vote late, borrow tokens, grab the money early: refused. |
-| 0:50 | "What stays private" | Seats and counts are public. Votes are not. |
-| 0:57 | "Where it is weak" | In a small crowd, a guess can still be right. We say so on the page. |
-| 1:04 | `launch.html`: set the balls to 1000000, see the refusal, set 3, launch | On Flap: launch with a vault. Terms that price holders out are refused. |
-| 1:13 | Four.meme column, then its vault page | On Four.meme: a tax vault template for OpenFour, run on our own copy of it. |
-| 1:22 | Flap: the third black ball and the payment on BscScan | On BSC testnet: one ask blocked, a smaller one paid. |
-| 1:31 | Home page | Blackball. Holders can say no without putting a name to it. |
+| 0:00 | Home | A token's creator takes a tax on every trade. Objecting means speaking up in their chat. |
+| 0:05 | Home | Blackball holds that tax. Holders can block a withdrawal without saying which seat did it. |
+| 0:10 | The ask | This creator wants 3.8 of the 4.2 BNB. Money and other holders are simulated. |
+| 0:17 | "Drop a black ball", then "Blocked" | Third black ball: blocked. This tab made a real proof and ran the real contract. |
+| 0:22 | What the chain recorded | The chain records a ball and a one-time code. It does not record the seat. |
+| 0:33 | The five cheats | Five ways to cheat. The same contract refuses each one. |
+| 0:37 | "Where it is weak" | Where it is weak: in a small crowd, a guess about you can be right. |
+| 0:41 | Both launchpads | Both launchpads on BNB testnet. All wallets ours. OpenFour: our own copy of it. |
+| 0:48 | `live.html`, the Flap vault | The Flap vault, read live: 145.2 test dollars stayed in after a block and a small payment. |
+| 0:54 | `live.html`, the OpenFour vault | The OpenFour vault, on our own copy of OpenFour: the same rules, with tiny amounts. |
+| 0:59 | `launch.html`, 1000 balls refused | The Flap launch page refuses a veto that needs 1,000 balls. The limit is 20. |
+| 1:04 | Addresses and what is not done | Not done yet: Four.meme's own deployment, a relay, and an audit. Built with AI help. |
 
 All wallets in the testnet run are ours. The OpenFour round used our own copy of OpenFour, not Four.meme's deployment.

@@ -15,6 +15,12 @@
   "token": "0xc4522767F55D9090c4Eb534829D89c4336a97777",
   "vault": "0x900fEfA7587CaEE77426AFf89b47cC34D6DDE229",
   "taxReceived": "161.330310094694715073",
+  "taxArrived": {
+    "hash": "0x026c1c78736be7b9702915b0e3ce2b0287a2770ce1524124ed1e3c9c7831451b",
+    "from": "0xb5b631ecfe0417e2f035eb34b6a0d2ab65242a1c",
+    "block": 150429134,
+    "note": "Not our wallet. It called dispatch on the token's tax contract one block before we did, so our own call found nothing left to send."
+  },
   "blocked": {
     "amount": "145.197279085225243565",
     "balls": 3,

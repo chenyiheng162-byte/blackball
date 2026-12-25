@@ -33,6 +33,7 @@ button.main:hover:not(:disabled){background:#26302d}
 .felt{background:var(--felt);border-radius:22px;padding:8px}
 .felt svg{display:block;width:100%;height:auto;font-family:inherit}
 .seat{cursor:default}
+.seat:focus:not(:focus-visible){outline:none}
 .guessing .seat:not(.you){cursor:pointer}
 .guessing .seat:not(.you):hover .chair{fill:#fff}
 .chair{fill:#dfeae4;stroke:none;transition:fill .15s}
@@ -49,12 +50,13 @@ thead th{font-size:14px;color:var(--soft)}
 .who td{width:140px;font-weight:600}
 .guess{background:var(--paper);border-left:4px solid var(--gold);padding:10px 14px}
 .guess:empty{display:none}
+.felt .guess{margin:4px 8px 8px;max-width:none}
 .tries{list-style:none;padding:0;margin:18px 0 0;display:grid;gap:10px}
 .tries li{display:grid;grid-template-columns:minmax(0,430px) 1fr;gap:18px;align-items:center}
 .tries button{text-align:left;width:100%}
 output{font-size:15px;color:var(--soft)}
 output strong{color:var(--go)}
-output.open strong{color:var(--bad)}
+output.open strong,.said .no{color:var(--bad)}
 .plain{padding-left:20px;max-width:70ch}
 .plain li{margin:7px 0}
 dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;font-size:15px;margin:14px 0 0}
@@ -75,6 +77,10 @@ textarea{font:13px/1.45 ui-monospace,Menlo,monospace;min-height:96px}
   body{font-size:16px}
   .bar nav a:not(:last-child){display:none}
   section.play{grid-template-columns:minmax(0,1fr);gap:16px;padding-top:0}
+  .story{display:contents}
+  .play>.felt{order:1}
+  .story>.fine{order:2;margin:0}
+  .story>:is(h1,.lead,.ask){margin:0}
   .felt{max-width:460px;width:100%;margin:0 auto}
   .lead{font-size:16px}
   .said{font-size:17px}

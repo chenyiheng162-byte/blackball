@@ -13,6 +13,8 @@ const vaultAbi = parseAbi([
   'event Blackballed(uint256 indexed id, uint32 balls, uint256 nullifier)',
   'event AskBlocked(uint256 indexed id, uint32 strikes, uint64 nextAskAt)',
   'event AskPaid(uint256 indexed id, uint256 amount)',
+  'event Received(address indexed sender, uint256 amount)',
+  'event Transfer(address indexed from, address indexed to, uint256 value)',
   'function askCount() view returns (uint256)',
   'function verifier() view returns (address)',
 ]);
@@ -21,6 +23,7 @@ for (const name of ['flap', 'openfour']) {
   const run = JSON.parse(readFileSync(new URL(`../docs/evidence/${name}-testnet.json`, import.meta.url)));
   const wallets = Object.fromEntries(Object.entries(run.wallets).map(([k, a]) => [k, getAddress(a)]));
   const events = [];
+  let tax = 0n;
   const sentBy = [];
   for (const [label, t] of Object.entries(run.tx)) {
     const r = await node.getTransactionReceipt({ hash: t.hash });
@@ -28,8 +31,15 @@ for (const name of ['flap', 'openfour']) {
     assert.equal(getAddress(r.from), wallets[t.from], `${name}, ${label}: sender`);
     const own = r.logs.filter((l) => getAddress(l.address) === getAddress(run.vault));
     for (const e of parseEventLogs({ abi: vaultAbi, logs: own })) events.push({ ...e, from: getAddress(r.from) });
+    for (const e of parseEventLogs({ abi: vaultAbi, logs: own, eventName: 'Received' })) tax += e.args.amount;
     sentBy.push(getAddress(r.from));
   }
+  // On Flap the tax is a token, and it came in one transfer that another wallet set off. On OpenFour it is native coin, and came with several of ours.
+  if (run.taxArrived) {
+    const { logs } = await node.getTransactionReceipt({ hash: run.taxArrived.hash });
+    for (const e of parseEventLogs({ abi: vaultAbi, logs, eventName: 'Transfer' })) if (getAddress(e.args.to) === getAddress(run.vault)) tax += e.args.value;
+  }
+  assert.equal(formatUnits(tax, 18), run.taxReceived, `${name}: tax that reached the vault`);
   const of = (eventName) => events.filter((e) => e.eventName === eventName);
   const holders = of('SeatTaken').map((e) => getAddress(e.args.holder));
   const balls = of('Blackballed');
@@ -44,7 +54,7 @@ for (const name of ['flap', 'openfour']) {
   assert.equal(formatUnits(paid[0].args.amount, 18), run.paid.amount, 'amount paid');
   assert.ok(await node.getCode({ address: run.vault }), 'the vault has code');
   const asks = await node.readContract({ address: run.vault, abi: vaultAbi, functionName: 'askCount' });
-  console.log(`${name}: ${sentBy.length} transactions succeeded; ${holders.length} seats, ${balls.length} balls from a wallet with no seat, ask 1 blocked, ${run.paid.amount} paid on ask 2; asks on the vault today: ${asks}`);
+  console.log(`${name}: ${sentBy.length} transactions succeeded; ${run.taxReceived} of tax reached the vault; ${holders.length} seats, ${balls.length} balls from a wallet with no seat, ask 1 blocked, ${run.paid.amount} paid on ask 2; asks on the vault today: ${asks}`);
 }
 
 /** The code at `address` is what this repository compiles to. Skipped: values that a deployment fills in, and the hash of the
@@ -81,4 +91,4 @@ await sameCode(template, 'contracts/openfour/BlackballTaxVault');
 for (const vault of [flapVault, openfourVault]) {
   await sameCode(await node.readContract({ address: vault, abi: vaultAbi, functionName: 'verifier' }), '@semaphore-protocol/contracts/base/SemaphoreVerifier');
 }
-console.log('ok: the recorded rounds and the deployed code match BSC testnet. All wallets in the rounds are ours.');
+console.log('ok: the recorded rounds and the deployed code match BSC testnet. All wallets in the rounds are ours, except the one that passed on the Flap tax.');

@@ -15,6 +15,7 @@ const YOU = 3;
 const OTHERS = [6, 1]; // which of the holders we play object
 const TAX = eth('4.2');
 const ASK = eth('3.8');
+const SMALLER_ASK = eth('0.4');
 const address = (name) => `0x${keccak256(toHex(`blackball demo ${name}`)).slice(26)}`;
 const holder = (i) => address(`holder ${i}`);
 const zk = { wasm: new URL('zk/semaphore-20.wasm', self.location.href).href, zkey: new URL('zk/semaphore-20.zkey', self.location.href).href };
@@ -80,7 +81,7 @@ async function world() {
     w.txs.push({ from: address('poster'), nullifier: toHex(ball.nullifier), proof: encodeAbiParameters([{ type: 'uint256[8]' }], [ball.proof]) });
   };
   w.view = async () => {
-    const ask = await w.read('getAsk', [1n]);
+    const ask = await w.read('getAsk', [await w.read('askCount')]);
     return { stage: Number(await w.read('stage')), pot: await w.read('pot'), balls: ask.balls, seats: ask.seats || SEATS, amount: ask.amount, txs: w.txs, vault: w.address };
   };
   return w;
@@ -88,6 +89,16 @@ async function world() {
 
 let game;
 let cheat;
+/** Runs a call that the contract should refuse, and says how it refused. */
+async function refusal(call) {
+  try {
+    await call();
+    return { refused: false };
+  } catch (e) {
+    if (!e.reverted) throw e;
+    return { refused: true, error: e.message };
+  }
+}
 /** Black balls already in the box when the visitor arrives. */
 const start = () => (game = (async () => {
   const w = await world();
@@ -133,13 +144,21 @@ const api = {
       await w.post(w.mine = await w.ball(YOU));
       return w;
     })();
-    try {
-      await tries[name](await cheat);
-      return { refused: false };
-    } catch (e) {
-      if (!e.reverted) throw e;
-      return { refused: true, error: e.message };
-    }
+    const w = await cheat;
+    return refusal(() => tries[name](w));
+  },
+  /** The creator tries to collect the blocked ask, on the visitor's own ballot. */
+  async takeAnyway() {
+    const w = await game;
+    return { ...await refusal(() => w.vault.send(address('creator'), 'pay')), ...await w.view() };
+  },
+  /** Three days later: a smaller ask, with its notice period already over. */
+  async askLess() {
+    const w = await game;
+    w.time += 3 * DAY;
+    await w.vault.send(address('creator'), 'ask', [SMALLER_ASK, 'Listing fee. The invoice is in the chat.']);
+    w.time += DAY;
+    return w.view();
   },
 };
 

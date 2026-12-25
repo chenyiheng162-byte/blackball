@@ -17,7 +17,7 @@
 <main>
 <section class="play" aria-labelledby="title">
   <div class="story">
-    <h1 id="title">Holders can block what a creator takes out. In secret.</h1>
+    <h1 id="title">Holders can secretly block what a creator takes out.</h1>
     <p class="lead">Every trade of a meme token can pay a tax to its creator. Blackball holds that money. To take any out, the creator has to ask, and three black balls from holders block it.</p>
     <div class="ask" id="ask">
       <p class="said" id="said">The creator wants <strong>3.8 of the 4.2 BNB</strong>.<br>Reason given: “Marketing. Trust me.”</p>
@@ -29,9 +29,11 @@
       <p class="status" id="status" role="status"></p>
     </div>
     <p class="fine">No wallet needed. This tab runs the real vault contract and makes real zero-knowledge proofs. The money, the clock and the other holders are simulated.</p>
+    <p class="fine" id="proof" hidden>On BNB Chain testnet too, with our own wallets: blocked on <a id="flap-proof">Flap</a> and on <a id="openfour-proof">our copy of Four.meme’s OpenFour</a>.</p>
   </div>
   <div class="felt">
     <svg id="table" viewBox="0 0 560 470" role="img" aria-label="Nine seats around a table with the tax in the middle and a box with three places for black balls"></svg>
+    <p class="guess" id="guess" role="status"></p>
   </div>
 </section>
 
@@ -40,8 +42,7 @@
   <div class="two">
     <div>
       <p id="after-text"></p>
-      <p>Two other holders objected as well. <strong>Click a seat on the table</strong> if you think you know which.</p>
-      <p class="guess" id="guess" role="status"></p>
+      <p id="pick">Two other holders objected as well. If you think you know which, <a href="#table">pick a seat at the table</a>.</p>
     </div>
     <div>
       <h3>All that the chain recorded</h3>
@@ -91,16 +92,17 @@
 
 <section id="launchpads">
   <h2>Works with tokens from both launchpads</h2>
+  <p>For holders, a seat is a reason to keep some tokens: they stay locked while you sit. For a creator, a payment that got through is proof that holders had their chance to stop it. For the launchpad, each ask is a public event with a deadline. We have not measured what this does to trading.</p>
   <div class="two">
     <article>
       <h3>Flap</h3>
-      <p>A creator picks the Blackball factory in the vault slot of a Pool Launch. The token's own tax contract then pays the vault, and the vault describes itself in the schema that Flap's interface reads (not tried there yet).</p>
+      <p>A creator picks the Blackball factory in the vault slot of a Pool Launch. The token's own tax contract then pays the vault, and the vault describes itself in the schema that Flap's interface reads (not tried there yet). <a href="https://github.com/chenyiheng162-byte/blackball/tree/main/contracts/flap">Contract code</a></p>
       <dl id="flap"></dl>
       <p id="launch-here" hidden style="margin-top:14px"><a href="launch.html">Launch a testnet token with a Blackball vault</a></p>
     </article>
     <article>
       <h3>Four.meme</h3>
-      <p>Blackball is a tax vault template for OpenFour. A creator enters its address under Unverified Royalty when the token is made. The template's author takes no cut.</p>
+      <p>Blackball is a tax vault template for OpenFour. A creator enters its address under Unverified Royalty when the token is made. The template's author takes no cut. <a href="https://github.com/chenyiheng162-byte/blackball/blob/main/contracts/openfour/BlackballTaxVault.sol">Contract code</a></p>
       <dl id="openfour"></dl>
     </article>
   </div>

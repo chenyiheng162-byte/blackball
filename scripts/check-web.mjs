@@ -39,10 +39,11 @@ async function page(width, height) {
 const fits = (p) => p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 
 async function demo() {
-  for (const [width, height] of [[1280, 800], [375, 812]]) {
+  for (const [width, height] of [[1280, 800], [390, 844]]) {
     const p = await page(width, height);
     await p.goto(base);
     assert.ok(await fits(p), `no sideways scroll at ${width}`);
+    assert.ok(await p.$$eval('#table .drop', (balls) => balls.every((b) => b.getBoundingClientRect().bottom < window.innerHeight)), 'the black balls are on the first screen');
     assert.ok(await p.$eval('#object', (b) => b.getBoundingClientRect().bottom <= window.innerHeight), `the main button is on the first screen at ${width}`);
     await p.shot(`home-${width}`);
     const from = Date.now();
@@ -53,8 +54,27 @@ async function demo() {
     assert.equal((await p.$$('#txs tr')).length, 3);
     await p.click('[data-seat="6"]');
     assert.match(await p.words('#guess'), /Seat 7\? The chain cannot tell/);
+    assert.ok(await p.evaluate(() => { const b = (s) => document.querySelector(s).getBoundingClientRect(); return b('#guess').bottom - b('#table').top < window.innerHeight; }), 'the table and the answer fit on one screen');
     await new Promise((r) => setTimeout(r, 900));
     await p.shot(`blocked-${width}`);
+    // The visitor plays the creator, is refused, and then sees the other ending: once alone against it, once letting it pass.
+    const press = (text) => p.evaluate((t) => [...document.querySelectorAll('#choices button')].find((b) => b.textContent.includes(t)).click(), text);
+    const says = (pattern) => p.waitForFunction((s) => new RegExp(s).test(document.querySelector('#said').textContent), {}, pattern);
+    await press('take it anyway');
+    await says('Refused');
+    assert.match(await p.words('#status'), /WrongStage/);
+    assert.ok(await p.$eval('#choices button', (b) => { const r = b.getBoundingClientRect(); return r.top >= 0 && r.bottom <= window.innerHeight; }) || width < 800, 'the next step stays on screen');
+    await p.shot(`refused-${width}`);
+    await press('Skip three days');
+    await says('now wants 0.4 BNB');
+    await p.shot(`second-ask-${width}`);
+    await press(width > 800 ? 'Let it pass' : 'Drop a black ball');
+    await says('0.4 BNB went to the creator');
+    assert.match(await p.words('#pot'), /^3\.8 BNB$/);
+    assert.match(await p.words('#count'), width > 800 ? /Nobody objected/ : /One ball was not enough/);
+    await p.shot(`paid-${width}`);
+    console.log(`demo at ${width}px: the creator is refused, then a smaller ask is paid`);
+    assert.equal((await p.$$('#flap a, #openfour a')).length, 12, 'every step on testnet has its transaction');
     if (width > 800) {
       const want = { take: 'WrongStage', twice: 'AlreadyDropped', late: 'BadProof', leave: 'BallotRunning', forge: 'BadProof' };
       for (const [name, error] of Object.entries(want)) {

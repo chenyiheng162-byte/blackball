@@ -62,7 +62,7 @@ function guess(target) {
   if (!guessing || !seat || seat.classList.contains('you')) return;
   svg.querySelectorAll('.picked').forEach((s) => s.classList.remove('picked'));
   seat.classList.add('picked');
-  $('guess').textContent = `Seat ${Number(seat.dataset.seat) + 1}? The chain cannot tell you if that is right. From its records, each of the other eight seats is as likely as the next.`;
+  $('guess').textContent = `Seat ${Number(seat.dataset.seat) + 1}? The chain cannot tell you if that is right. Two of these eight seats objected, so any guess is right one time in four.`;
 }
 svg.addEventListener('click', (e) => guess(e.target));
 svg.addEventListener('keydown', (e) => {
@@ -104,7 +104,7 @@ $('object').onclick = async () => {
     $('said').innerHTML = '<strong>Blocked.</strong> The creator gets nothing.';
     $('situation').textContent = `The vault keeps all of the tax. The next ask has to wait three days, and that doubles each time.`;
     $('status').textContent = `Proof made in ${(r.proveMs / 1000).toFixed(1)} s on this device. The contract accepted it.`;
-    $('choices').replaceChildren(again('Play again'));
+    $('choices').replaceChildren(button('Now be the creator: take it anyway', takeAnyway, 'main'));
     $('after').hidden = false;
     $('after-title').textContent = 'Who was it?';
     $('after-text').textContent = 'The creator is angry and wants names. Here is everything there is to look at.';
@@ -114,6 +114,7 @@ $('object').onclick = async () => {
       return tr;
     }));
     guessing = true;
+    $('guess').textContent = 'Two of the other seats objected too. Pick a seat if you think you know which.';
     svg.classList.add('guessing');
     svg.querySelectorAll('.seat:not(.you)').forEach((s) => {
       s.setAttribute('tabindex', 0);
@@ -137,10 +138,55 @@ $('pass').onclick = async () => {
   } catch (e) { fail(e); }
 };
 
-function again(text) {
-  const b = Object.assign(document.createElement('button'), { textContent: text });
-  b.onclick = () => location.reload();
-  return b;
+function button(text, onclick, className = '') {
+  return Object.assign(document.createElement('button'), { textContent: text, onclick, className });
+}
+const again = (text) => button(text, () => location.reload());
+
+// After a block the visitor plays the creator, and is refused. Then a smaller ask shows the other ending.
+const ifStuck = (f) => async () => {
+  $('choices').querySelectorAll('button').forEach((b) => { b.disabled = true; });
+  try { await f(); } catch (e) { fail(e); }
+};
+const takeAnyway = ifStuck(async () => {
+  const { refused, error } = await chain('takeAnyway');
+  if (!refused) throw new Error('the contract paid a blocked ask');
+  $('said').innerHTML = '<strong class="no">Refused.</strong> The contract does not pay a blocked ask.';
+  $('situation').textContent = 'The money stays where it is. After three days the creator may ask again.';
+  $('status').textContent = `The contract’s answer: ${error}.`;
+  $('choices').replaceChildren(button('Skip three days', askLess, 'main'));
+});
+const askLess = ifStuck(async () => {
+  const r = await chain('askLess');
+  draw({ pot: bnb(r.pot), balls: r.balls });
+  stopGuessing();
+  $('after-title').textContent = 'Who blocked the first ask?';
+  $('pick').hidden = true;
+  $('said').innerHTML = `The creator now wants <strong>${bnb(r.amount)}</strong>.<br>Reason given: “Listing fee. The invoice is in the chat.”`;
+  $('situation').textContent = 'You hold seat 4 again. Nobody has objected so far.';
+  $('status').textContent = '';
+  $('choices').replaceChildren(button('Let it pass', () => finish(false), 'main'), button('Drop a black ball', () => finish(true)));
+});
+const finish = (object) => ifStuck(async () => {
+  if (object) {
+    $('status').textContent = 'Making a proof that you have a seat, without saying which…';
+    await chain('object');
+  }
+  const r = await chain('letPass');
+  draw({ pot: bnb(r.pot), balls: r.balls });
+  svg.querySelector('#count').textContent = object ? 'Paid. One ball was not enough' : 'Paid. Nobody objected';
+  $('said').innerHTML = `<strong>${bnb(r.amount)} went to the creator.</strong>`;
+  $('situation').textContent = object
+    ? 'You objected alone, and one holder cannot stop a payment that the others accept.'
+    : 'A small ask with a good reason got through. The rest of the tax stays in the vault.';
+  $('status').textContent = '';
+  const proof = Object.assign(document.createElement('a'), { href: '#launchpads', className: 'button', textContent: 'See both endings on testnet' });
+  $('choices').replaceChildren(proof, again('Play again'));
+})();
+function stopGuessing() {
+  guessing = false;
+  svg.classList.remove('guessing');
+  $('guess').textContent = '';
 }
 
 // ─── Cheating ───
@@ -175,17 +221,28 @@ for (const [id, unit] of [['flap', 'test dollars'], ['openfour', 'test BNB']]) {
   const e = live ?? evidence[`${id}-fork`];
   if (!e) continue;
   const n = (x) => `${Number(x).toLocaleString('en', { maximumSignificantDigits: 4 })} ${unit}`;
+  const at = (kind, id) => `https://testnet.bscscan.com/${kind}/${id}`;
+  const tx = (name) => live && at('tx', live.tx[name].hash);
   const rows = [
     ['Where', live ? (id === 'openfour' ? 'BNB Chain testnet, on our own copy of OpenFour' : 'BNB Chain testnet') : 'A local copy (fork) of BNB Chain testnet, with the launchpad’s real contracts'],
-    ['Tax earned', n(e.taxReceived)],
-    ['Blocked', `${n(e.blocked.amount)}, by ${e.blocked.balls} of ${e.blocked.seats} seats`],
-    ['Then paid', `${n(e.paid.amount)}, a smaller ask nobody objected to`],
+    ['Token made', id === 'openfour' ? 'through OpenFour’s Core code' : 'through Flap’s own Portal', tx(id === 'openfour' ? 'create the token through OpenFour Core' : 'launch through Flap Portal')],
+    ['Tax earned', n(e.taxReceived) + (live && id === 'openfour' ? ', most of it in this' : ''), live && at('tx', live.taxArrived?.hash ?? live.tx['pass the tax on'].hash)],
+    ['Blocked', `${n(e.blocked.amount)}, by ${e.blocked.balls} of ${e.blocked.seats} seats`, tx('black ball from one of the seats (3)')],
+    ['Then paid', `${n(e.paid.amount)}, a smaller ask nobody objected to`, tx('pay the second ask')],
   ];
-  $(id).replaceChildren(...rows.flatMap(([k, v]) => [Object.assign(document.createElement('dt'), { textContent: k }), Object.assign(document.createElement('dd'), { textContent: v })]));
+  $(id).replaceChildren(...rows.flatMap(([k, v, href]) => {
+    const dd = document.createElement('dd');
+    dd.append(v, ...(href ? [' ', Object.assign(document.createElement('a'), { href, textContent: 'transaction' })] : []));
+    return [Object.assign(document.createElement('dt'), { textContent: k }), dd];
+  }));
+  if (live) {
+    $(`${id}-proof`).href = tx('black ball from one of the seats (3)');
+    $('proof').hidden = false;
+  }
   if (live) {
     const a = Object.assign(document.createElement('a'), { href: `live.html?vault=${e.vault}`, textContent: 'Open this vault' });
     const dd = document.createElement('dd');
-    dd.append(a);
+    dd.append(a, ' or ', Object.assign(document.createElement('a'), { href: at('address', e.vault), textContent: 'see its contract' }));
     $(id).append(Object.assign(document.createElement('dt'), { textContent: 'Vault' }), dd);
   }
 }

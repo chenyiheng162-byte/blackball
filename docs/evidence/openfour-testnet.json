@@ -1,0 +1,266 @@
+{
+  "note": "BSC testnet. All wallets are ours, so nobody was really anonymous in this run.",
+  "startedAt": "2026-12-25T00:11:08.975Z",
+  "wallets": {
+    "deployer": "0x95E3a5a426F8Bd818c4e0Ad30D0766aB31992e90",
+    "creator": "0xccaEDB7F2521BB9eae5Cb92A8405ab5cDc5248e0",
+    "poster": "0xd7231D3Ae49447FEfB0f6FB8d6899d587F86aDe0",
+    "h1": "0x2F3AB3DAe696FDB6A6dF13bFbF2408b02E802d04",
+    "h2": "0xA909Af3f58fa1e340913aE901a81514Af94f2573",
+    "h3": "0xAB881D22721017d079fc80dfcf30b0BeC4836390",
+    "h4": "0x8A5aB3b5bc80494b86834bf89C3F90980eBb9559",
+    "h5": "0x9158019E53bDFA5FdC034f55c32F061ffbF3e93F"
+  },
+  "core": "0x659E680A8E47b2e51119637621495F8761D9D278",
+  "template": "0x75a80e4585d3a1d7db68def96912d3374a7c4445",
+  "token": "0xeB515A51Ea2E0CB96597Ac9d064220346eDc3101",
+  "forwardVault": "0x0d8fe0bbd98d158ad58865d49f8e0e1797fcd744",
+  "vault": "0xA9826bc6a5826b520Fe1700b6Bf5C4019874aff4",
+  "taxReceived": "0.000212263994912882",
+  "blocked": {
+    "amount": "0.000191037595421593",
+    "balls": 3,
+    "seats": 5,
+    "potAfter": "0.000212263994912882"
+  },
+  "paid": {
+    "amount": "0.000021226399491288",
+    "potAfter": "0.000191037595421594"
+  },
+  "tx": {
+    "deploy Semaphore verifier": {
+      "hash": "0x78e6437d6f98a21ca162f69c41da9aaa82cb011e073f35d5b56bbee9a3571bf0",
+      "from": "deployer",
+      "block": 150437030,
+      "gas": 4423140
+    },
+    "deploy BlackballTaxVault template": {
+      "hash": "0x784a5bfb3fccac68c63a8d501f709c95e36604bed576a1f34174c31e40b2ad62",
+      "from": "deployer",
+      "block": 150437040,
+      "gas": 2557658
+    },
+    "create the token through OpenFour Core": {
+      "hash": "0xc5d88d496611627398bd4b0754a377ed22b6203db8cdcfe10274ef8d6cb1b0c0",
+      "from": "creator",
+      "block": 150437048,
+      "gas": 4193323
+    },
+    "h1: wrap test BNB": {
+      "hash": "0xf05539c566de47ebe7005bf5481ab865dcfd1b04c42feaac500bd9a66e7bfde8",
+      "from": "h1",
+      "block": 150437054,
+      "gas": 45038
+    },
+    "h1: approve Core": {
+      "hash": "0x4b78c146b1d2aea585bbc1174964153d9088143e8f42467aab6383ab744a7d1a",
+      "from": "h1",
+      "block": 150437059,
+      "gas": 46364
+    },
+    "h1: buy on the curve": {
+      "hash": "0xc6e93f245b9f0ed2df373d8b8f8a4d619adf9c8ee54401f7d9ce4901d5e76ac3",
+      "from": "h1",
+      "block": 150437064,
+      "gas": 1337795
+    },
+    "h2: wrap test BNB": {
+      "hash": "0x896c8c1a065e60623601df8af7eeacf6fc365d06ae388815d2c7f703387172ad",
+      "from": "h2",
+      "block": 150437069,
+      "gas": 45038
+    },
+    "h2: approve Core": {
+      "hash": "0x8de393ca2f17d4ad3c471024dec23ab96dc421bd38b9fa971df99af1b5746290",
+      "from": "h2",
+      "block": 150437075,
+      "gas": 46364
+    },
+    "h2: buy on the curve": {
+      "hash": "0x23c41311c51350171b836db35299fb840c900f405668c5006728f76dce7a6cb5",
+      "from": "h2",
+      "block": 150437080,
+      "gas": 1165840
+    },
+    "h3: wrap test BNB": {
+      "hash": "0xd1069d494e15621da774149f895e82bc8814a302af077bb97b5e24e438098348",
+      "from": "h3",
+      "block": 150437085,
+      "gas": 45038
+    },
+    "h3: approve Core": {
+      "hash": "0x9f6fb329f072ff55c884642cc4c6f5498f2525e6716be87412c9aa8e811d80b7",
+      "from": "h3",
+      "block": 150437091,
+      "gas": 46364
+    },
+    "h3: buy on the curve": {
+      "hash": "0xc395db1d59c3ae42bef61ea7d6dfd9c18558eaa98da5ab4a6df8259141fba273",
+      "from": "h3",
+      "block": 150437096,
+      "gas": 1127748
+    },
+    "h4: wrap test BNB": {
+      "hash": "0x356a960860f48dbc7e7994228d4356779fdca8251f7d3c9c539e7dfffd6e2dbd",
+      "from": "h4",
+      "block": 150437101,
+      "gas": 45038
+    },
+    "h4: approve Core": {
+      "hash": "0x484afd96e24fdaaad94869168a4bd3a1abcc5817f9a379163230891f3fffee68",
+      "from": "h4",
+      "block": 150437109,
+      "gas": 46364
+    },
+    "h4: buy on the curve": {
+      "hash": "0xdbd5fad947281f1100e44636cbf7e043e6a8ded211c457829852034f03aafb46",
+      "from": "h4",
+      "block": 150437117,
+      "gas": 1128650
+    },
+    "h5: wrap test BNB": {
+      "hash": "0x1b1d08ba9b1f2eb9a756c4dad9940a393568fa7b7ae904bec698f25254aec5dc",
+      "from": "h5",
+      "block": 150437122,
+      "gas": 45038
+    },
+    "h5: approve Core": {
+      "hash": "0x16f47f8c109c6ef2127c430ef303ff0ca718d584bc180a7698a3b1651f3e15f8",
+      "from": "h5",
+      "block": 150437129,
+      "gas": 46364
+    },
+    "h5: buy on the curve": {
+      "hash": "0xee6414fb21ba584e3222aa98cc35f60f41dc4cfedb1308bbd95cbc6f256346af",
+      "from": "h5",
+      "block": 150437136,
+      "gas": 1128038
+    },
+    "deployer: wrap test BNB": {
+      "hash": "0x010d294b51169acdfa272523d8e384b7867af8f0ed079df125e982ada5eada8f",
+      "from": "deployer",
+      "block": 150437142,
+      "gas": 27938
+    },
+    "deployer: approve Core": {
+      "hash": "0x2e3affd18ed4b11c8908222f0548893321f561958fdaf746ac49f1051a9ea956",
+      "from": "deployer",
+      "block": 150437147,
+      "gas": 46364
+    },
+    "deployer: buy on the curve": {
+      "hash": "0x5e42935830e6ab1dd7c9614d79df81c8a92b9a43cbc381a4d6132ba8f8e3fa83",
+      "from": "deployer",
+      "block": 150437154,
+      "gas": 1122579
+    },
+    "pass the tax on": {
+      "hash": "0xfbf794bd52729dad79948b909a7058d3be6baa57b115e3a1b3566020b9563477",
+      "from": "poster",
+      "block": 150437161,
+      "gas": 133613
+    },
+    "h1: approve one seat": {
+      "hash": "0x28f6fecf0b49247dc6fe9dcfa1ff6c1a9ccc74b2e27fc70ba2b7a95b8e0a5872",
+      "from": "h1",
+      "block": 150437167,
+      "gas": 48764
+    },
+    "h1: take a seat": {
+      "hash": "0xa6cfc7e1db2d51391b0ad8a184fb8147a7e9632796ceebf0c911709840b28d10",
+      "from": "h1",
+      "block": 150437172,
+      "gas": 289394
+    },
+    "h2: approve one seat": {
+      "hash": "0xcfdf1c83983d8e7f4394abdd046d9e6631ea926881caa098fd2b03ec45fa5461",
+      "from": "h2",
+      "block": 150437177,
+      "gas": 48764
+    },
+    "h2: take a seat": {
+      "hash": "0xfd349fea62b7b313f9c12f7f5f04c985805a2fbf59e4c78fba7fd19efe68c7a1",
+      "from": "h2",
+      "block": 150437182,
+      "gas": 261719
+    },
+    "h3: approve one seat": {
+      "hash": "0x4c57f9ddf413a18964ba9d5fc15d92062f88db08163d3636bc81c702a88cac3e",
+      "from": "h3",
+      "block": 150437188,
+      "gas": 48764
+    },
+    "h3: take a seat": {
+      "hash": "0xb662c9343d53e8976206bff576d98d614a10425b718168925547d8af8fcaaa36",
+      "from": "h3",
+      "block": 150437193,
+      "gas": 249776
+    },
+    "h4: approve one seat": {
+      "hash": "0x3bea57d517ed9e995864b8559e06b119203e614b42bf148a70dc67cd6af775fe",
+      "from": "h4",
+      "block": 150437198,
+      "gas": 48764
+    },
+    "h4: take a seat": {
+      "hash": "0x4b31a2f2d87a92a11916969fea2b4cb0e5c4c33bfed837716b9c3ee907f0bc3d",
+      "from": "h4",
+      "block": 150437204,
+      "gas": 245700
+    },
+    "h5: approve one seat": {
+      "hash": "0xe24b94d19f1d5b947b556eb8caa4467ffdacc2c9ff7a5073dc5558bd73de5e06",
+      "from": "h5",
+      "block": 150437211,
+      "gas": 48764
+    },
+    "h5: take a seat": {
+      "hash": "0x636e7fc3b21f27e1f18e2cf30793960217f33248b976dfdcb248a7cb091c30e7",
+      "from": "h5",
+      "block": 150437217,
+      "gas": 254957
+    },
+    "creator asks for 90%": {
+      "hash": "0x5c45b910070679e3591e8a6d0e347d37e196df95d59983eacf69eeb5e0a9f737",
+      "from": "creator",
+      "block": 150437225,
+      "gas": 119227
+    },
+    "black ball from one of the seats (1)": {
+      "hash": "0xe3d21ba1be5f8cd6996ae023d2d1ed92b33918801f2fd396eca9fa17ad2b2217",
+      "from": "poster",
+      "block": 150438563,
+      "gas": 324122
+    },
+    "black ball from one of the seats (2)": {
+      "hash": "0x95179c1700945a8a13ce6c51f5ad80ca7e0642bb74ffa3971db62875aeb58974",
+      "from": "poster",
+      "block": 150438570,
+      "gas": 293242
+    },
+    "black ball from one of the seats (3)": {
+      "hash": "0xa6b9f4ec2cd4c24859e4230badbb542cdaef399694dbf6b151f02cc271cf33df",
+      "from": "poster",
+      "block": 150438579,
+      "gas": 300563
+    },
+    "creator asks for 10%": {
+      "hash": "0x34d496332f73de5a093690a5c341c2fa41458e211bd72305b34e3735c0b7f8e4",
+      "from": "creator",
+      "block": 150441241,
+      "gas": 104411
+    },
+    "pay the second ask": {
+      "hash": "0xaebea6da9f7934275f3d734b01d90865388435b02abdd5f25f7dbbea7387f767",
+      "from": "poster",
+      "block": 150443903,
+      "gas": 56273
+    },
+    "h1: leave the seat": {
+      "hash": "0xd7c47ad2f23ae9239b4461a6fb0c1eede7b6e9f1554cd1e7d2393cf9f192f9e6",
+      "from": "h1",
+      "block": 150443910,
+      "gas": 287444
+    }
+  }
+}

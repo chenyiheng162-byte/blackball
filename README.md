@@ -73,7 +73,9 @@ In both, five holders sit down, three object, the ask for 90% is blocked, a late
 
 ## On BSC testnet
 
-The Flap round ran on the public testnet on 2026-12-24. All eight wallets are ours, so nobody was really anonymous.
+Both rounds ran on the public testnet on 2026-12-24. All eight wallets are ours, so nobody was really anonymous.
+
+### Flap
 
 - Factory [`0x5aeffa0fcceb09d0d9fe3f870d4524ecb4376802`](https://testnet.bscscan.com/address/0x5aeffa0fcceb09d0d9fe3f870d4524ecb4376802)
 - Token launched through Flap's Portal [`0xc4522767F55D9090c4Eb534829D89c4336a97777`](https://testnet.bscscan.com/address/0xc4522767F55D9090c4Eb534829D89c4336a97777)
@@ -81,11 +83,20 @@ The Flap round ran on the public testnet on 2026-12-24. All eight wallets are ou
 
 [Launch](https://testnet.bscscan.com/tx/0xcf4e3d08696cc2c7867cf57eb5d3256620b93407e6cb8cddb5cb277b2f7ce794), [tax dispatched to the vault](https://testnet.bscscan.com/tx/0x2a220c1caf4e599c4ff7c862e337bdb95dfbc4e5c72141f990a6958558e6b652) (161.33 test dollars), five seats taken, [ask for 90%](https://testnet.bscscan.com/tx/0x70d432d252172cf2ca49ccb490cc8fd98b959ca4440000af7a95a7758c10dce2), three black balls posted by a wallet with no seat ([1](https://testnet.bscscan.com/tx/0x57adf62b052c7392528a73464a8c7b0ef900fa3f27267ba3e0c42d5928184c1d), [2](https://testnet.bscscan.com/tx/0x8c72e37cfbea68627f1ddafc8533d2bcf4819708299d11cc3fa4df97aa35684e), [3](https://testnet.bscscan.com/tx/0xe1eec0661227a51c86ac52d7d6052e9ffc0a0187867af9c9c19579e87a53bc75)), which blocked it. Then [ask for 10%](https://testnet.bscscan.com/tx/0x3bf9a4cd2170c0e810e3fb4f6f5ce4eef498b14fdeeb4e5417e8828fc1555d75), nobody objected, [paid](https://testnet.bscscan.com/tx/0xd327212e17b1d4c0c98249ebf1f1e0f4d15c89963093bc7beb6d0b0b6d808604) (16.13 test dollars), and [one holder left](https://testnet.bscscan.com/tx/0xa36a206cb95e39649b21e88d8c66222b9e707c9f629f88dd4216a1191743844f) with every token. All of them are listed in [`docs/evidence/flap-testnet.json`](docs/evidence/flap-testnet.json).
 
-The Four.meme route has **not** run on the public testnet. It has run on a local fork only.
+### Four.meme (OpenFour)
+
+This ran on **our own copy of OpenFour**, not on Four.meme's deployment: new proxies that we own, using the implementation code and the ForwardVault that OpenFour already has on testnet. Core creates only tokens that its signer approved, and on our copy we are the signer. The amounts are tiny, because test BNB is scarce.
+
+- Our copy of Core [`0x659E680A8E47b2e51119637621495F8761D9D278`](https://testnet.bscscan.com/address/0x659E680A8E47b2e51119637621495F8761D9D278)
+- Vault template [`0x75a80e4585d3a1d7db68def96912d3374a7c4445`](https://testnet.bscscan.com/address/0x75a80e4585d3a1d7db68def96912d3374a7c4445)
+- Token [`0xeB515A51Ea2E0CB96597Ac9d064220346eDc3101`](https://testnet.bscscan.com/address/0xeB515A51Ea2E0CB96597Ac9d064220346eDc3101)
+- Its vault [`0xA9826bc6a5826b520Fe1700b6Bf5C4019874aff4`](https://testnet.bscscan.com/address/0xA9826bc6a5826b520Fe1700b6Bf5C4019874aff4)
+
+[Token created through Core](https://testnet.bscscan.com/tx/0xc5d88d496611627398bd4b0754a377ed22b6203db8cdcfe10274ef8d6cb1b0c0), [tax passed to the vault](https://testnet.bscscan.com/tx/0xfbf794bd52729dad79948b909a7058d3be6baa57b115e3a1b3566020b9563477) (0.000212 test BNB), [ask for 90%](https://testnet.bscscan.com/tx/0x5c45b910070679e3591e8a6d0e347d37e196df95d59983eacf69eeb5e0a9f737), three black balls ([1](https://testnet.bscscan.com/tx/0xe3d21ba1be5f8cd6996ae023d2d1ed92b33918801f2fd396eca9fa17ad2b2217), [2](https://testnet.bscscan.com/tx/0x95179c1700945a8a13ce6c51f5ad80ca7e0642bb74ffa3971db62875aeb58974), [3](https://testnet.bscscan.com/tx/0xa6b9f4ec2cd4c24859e4230badbb542cdaef399694dbf6b151f02cc271cf33df)) blocked it. Then [ask for 10%](https://testnet.bscscan.com/tx/0x34d496332f73de5a093690a5c341c2fa41458e211bd72305b34e3735c0b7f8e4), [paid](https://testnet.bscscan.com/tx/0xaebea6da9f7934275f3d734b01d90865388435b02abdd5f25f7dbbea7387f767) (0.000021 test BNB), and [one holder left](https://testnet.bscscan.com/tx/0xd7c47ad2f23ae9239b4461a6fb0c1eede7b6e9f1554cd1e7d2393cf9f192f9e6). All in [`docs/evidence/openfour-testnet.json`](docs/evidence/openfour-testnet.json).
 
 ## Not done, and limits
 
-- **Four.meme has run on a local fork only.** Only the Flap round is on the public testnet.
+- **Not run on Four.meme's own deployment.** Its Core needs Four.meme's signature to create a token, so the public testnet round used our own copy of OpenFour.
 - **You hide among the seats.** Three balls from five seats leave little doubt. The live page warns when a ballot has fewer than twice as many seats as balls needed.
 - **The creator can take seats too**, through other wallets. The crowd you hide in is then smaller than it looks, and only the creator knows by how much.
 - **Blocked money has no other way out.** It waits in the vault for an ask that holders let through. Nobody else gets it, so no holder gains by objecting. If every ask is blocked, it stays there for good.

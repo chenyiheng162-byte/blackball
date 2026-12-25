@@ -1,6 +1,7 @@
 {
   "flapFactory": "0x5aeffa0fcceb09d0d9fe3f870d4524ecb4376802",
   "vaults": {
-    "Flap": "0x900fEfA7587CaEE77426AFf89b47cC34D6DDE229"
+    "Flap": "0x900fEfA7587CaEE77426AFf89b47cC34D6DDE229",
+    "Four.meme (our own copy of OpenFour)": "0xA9826bc6a5826b520Fe1700b6Bf5C4019874aff4"
   }
 }

@@ -81,7 +81,7 @@ const ctx = {
   },
 };
 
-const [each, creator] = which === 'flap' ? [eth('0.001'), eth('0.003')] : [eth('0.005'), eth('0.005')];
+const [each, creator] = which === 'flap' ? [eth('0.001'), eth('0.003')] : [eth('0.0006'), eth('0.001')];
 for (const r of roles.slice(1)) {
   if (!state.tx[`fund ${r}`]) {
     // A fork charges ten times the testnet's gas price.

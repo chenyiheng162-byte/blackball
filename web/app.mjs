@@ -176,7 +176,7 @@ for (const [id, unit] of [['flap', 'test dollars'], ['openfour', 'test BNB']]) {
   if (!e) continue;
   const n = (x) => `${Number(x).toLocaleString('en', { maximumSignificantDigits: 4 })} ${unit}`;
   const rows = [
-    ['Where', live ? 'BNB Chain testnet' : 'A local copy (fork) of BNB Chain testnet, with the launchpad’s real contracts'],
+    ['Where', live ? (id === 'openfour' ? 'BNB Chain testnet, on our own copy of OpenFour' : 'BNB Chain testnet') : 'A local copy (fork) of BNB Chain testnet, with the launchpad’s real contracts'],
     ['Tax earned', n(e.taxReceived)],
     ['Blocked', `${n(e.blocked.amount)}, by ${e.blocked.balls} of ${e.blocked.seats} seats`],
     ['Then paid', `${n(e.paid.amount)}, a smaller ask nobody objected to`],

@@ -167,12 +167,12 @@ export async function openFourRound(ctx, of) {
 
   // Holders buy on the bonding curve. Each buy pays 5% tax. Anyone can then have the token pass the tax on.
   for (const h of [...HOLDERS, 'deployer']) {
-    const spend = h === 'deployer' ? eth('0.03') : eth('0.003');
+    const spend = h === 'deployer' ? eth('0.003') : eth('0.0003');
     await ctx.tx(`${h}: wrap test BNB`, h, { address: WBNB, abi: erc20, functionName: 'deposit', args: [], value: spend });
     await ctx.tx(`${h}: approve Core`, h, { address: WBNB, abi: erc20, functionName: 'approve', args: [of.core, maxUint256] });
     await ctx.tx(`${h}: buy on the curve`, h, { address: of.core, abi: of.coreAbi, functionName: 'buyByBudget', args: [token, spend, 0n, 0n, '0x'] });
   }
-  if ((await ctx.read(token, parseAbi(['function feeAccumulated() view returns (uint256)']), 'feeAccumulated')) >= eth('0.001')) {
+  if ((await ctx.read(token, parseAbi(['function feeAccumulated() view returns (uint256)']), 'feeAccumulated')) >= eth('0.0001')) {
     await ctx.tx('pass the tax on', 'poster', { address: token, abi: parseAbi(['function dispatchTax()']), functionName: 'dispatchTax', args: [] });
   }
   return ballots(ctx, { vault, vaultAbi, token, asset: null });

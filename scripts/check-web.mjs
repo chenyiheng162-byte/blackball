@@ -158,6 +158,11 @@ async function live() {
   const code = BigInt(await p.$eval('#seat-code', (e) => e.value));
   await c.sent(v.write.takeSeat([code], { account: h2.account }));
   assert.equal(await v.read.seatsTaken(), 2);
+  // The code belongs to one vault and one account, so it goes away with either.
+  await p.click('#open button');
+  await p.waitForFunction(() => document.querySelector('#seat-code').value === '');
+  await p.click('#code');
+  await p.waitForFunction((x) => document.querySelector('#seat-code').value === x, {}, String(code));
   await be(poster);
   await p.waitForFunction(() => document.querySelector('#seat-code').value === '');
 
@@ -187,11 +192,25 @@ async function live() {
   await p.click('#post');
   await until('Not posted');
   assert.match(p.asked, /everyone will assume/, 'posting from the seat’s own wallet is warned about');
-  await be(poster);
-  await p.click('#post');
-  await until('Post the ball: done');
-  assert.match(await p.words('#headline'), /blocked/);
-  console.log('live: sat down, asked, objected from another wallet; the vault is at stage', await v.read.stage());
+  // The voter sends a link; somebody else opens it and posts the ball.
+  await p.evaluate(() => { navigator.clipboard.writeText = async (s) => { window.copied = s; }; });
+  await p.click('#link');
+  await until('Link copied');
+  const link = await p.evaluate(() => window.copied);
+  assert.ok(!new URL(link).search.includes('proof') && link.includes('#ball='), 'the ball is not in the part of the address that a server sees');
+  const other = await page(375, 812);
+  await inject(other, url, poster.account.address);
+  await other.goto(link);
+  await other.waitForFunction(() => /gave you a black ball/.test(document.querySelector('#status').textContent));
+  await other.click('#connect');
+  await other.waitForSelector('#post:not([disabled])');
+  assert.ok(await fits(other), 'no sideways scroll, with a wallet connected');
+  await other.shot('given');
+  await other.click('#post');
+  await other.waitForFunction(() => /Post the ball: done/.test(document.querySelector('#status').textContent));
+  await other.close();
+  await p.waitForFunction(() => /blocked/.test(document.querySelector('#headline').textContent));
+  console.log('live: sat down, asked, objected through a link that another wallet posted; the vault is at stage', await v.read.stage());
 
   await be(h1);
   await p.waitForSelector('#leave:not([hidden]):not([disabled])');

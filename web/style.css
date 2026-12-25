@@ -28,7 +28,7 @@ button:focus-visible,a:focus-visible,.seat:focus-visible{outline:3px solid var(-
 button:disabled{opacity:.5;cursor:default}
 button.main{background:var(--ball);border-color:var(--ball);color:#fff}
 button.main:hover:not(:disabled){background:#26302d}
-.status{min-height:1.55em;margin:10px 0 0;color:var(--soft);font-size:15px}
+.status{min-height:1.55em;margin:10px 0 0;color:var(--soft);font-size:15px;overflow-wrap:anywhere}
 .status:empty{display:none}
 .felt{background:var(--felt);border-radius:22px;padding:8px}
 .felt svg{display:block;width:100%;height:auto;font-family:inherit}

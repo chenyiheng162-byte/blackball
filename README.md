@@ -16,7 +16,7 @@ Open the site and press **Drop a black ball**. No wallet is needed. The page run
 
 `launch.html` launches a token through Flap's Portal on testnet, with its tax going to a new Blackball vault. It refuses a block that needs more than 20 balls or seats worth more than 5% of the supply. It accepts notice and ballot periods as short as about 10 minutes, so holders must check them.
 
-`live.html` is the page for a real vault on BNB Chain testnet: take a seat, object, post a ball for someone else, ask, pay, leave. If another page takes the seat, such as a launchpad's page for the vault, `live.html` gives the seat code (`takeSeat`'s `commitment`) and sets the token allowance.
+`live.html` is the page for a real vault on BNB Chain testnet: take a seat, object, post a ball for someone else (they can send it to you as a link), ask, pay, leave. If another page takes the seat, such as a launchpad's page for the vault, `live.html` gives the seat code (`takeSeat`'s `commitment`) and sets the token allowance.
 
 ```sh
 npm ci
@@ -25,7 +25,7 @@ npm run test:fork        # both launchpads' real contracts, on a local fork of B
 npm run web:build        # the site, in dist/
 npm run web:check        # uses the site in headless Chrome (set CHROME to its path if not on a Mac)
 npm run web:check launch # launches a token from the launch page, on a local fork of BSC testnet
-npm run verify:testnet   # checks the recorded testnet rounds against the chain; read only, no wallet
+npm run verify:testnet   # checks the recorded testnet rounds, and that the deployed code is this code; read only, no wallet
 ```
 
 Node 22.13 or newer.
@@ -102,7 +102,7 @@ This ran on **our own copy of OpenFour**, not on Four.meme's deployment: new pro
 - **The creator can take seats too**, through other wallets. The crowd you hide in is then smaller than it looks, and only the creator knows by how much.
 - **Blocked money has no other way out.** It waits in the vault for an ask that holders let through. Nobody else gets it, so no holder gains by objecting. If every ask is blocked, it stays there for good.
 - **Nobody is notified.** Holders have to watch the vault, or its `Asked` event, to know that a ballot is coming.
-- **Your wallet can give you away.** A ball posted by the wallet that holds the seat names it. The live page warns about this. We run no relay service: use another wallet, or give the text to someone who will post it.
+- **Your wallet can give you away.** A ball posted by the wallet that holds the seat names it. The live page warns about this. We run no relay service: use another wallet, or send the ball as a link to someone who will post it. That person learns that it came from you.
 - **Network privacy is out of scope.** The RPC node sees your IP address. Balls posted soon after each other may look related.
 - **A veto can be abused.** Whoever locks enough for the required seats can block every ask, for as long as they stay.
 - **The secret is a wallet signature.** You can recover it on any device, and so can a fake site that gets you to sign the same message. It would learn how you voted and could vote for you. It could not take your tokens.

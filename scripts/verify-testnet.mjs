@@ -1,8 +1,8 @@
-// Checks the recorded testnet rounds against the chain itself. Reads only: no wallet, no key, nothing is sent.
+// Checks the recorded testnet rounds, and the deployed code, against the chain itself. Reads only: no wallet, no key, nothing is sent.
 //   npm run verify:testnet        (RPC_URL=… to use another BSC testnet node)
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createPublicClient, formatUnits, getAddress, http, parseAbi, parseEventLogs } from 'viem';
+import { createPublicClient, formatUnits, getAddress, http, parseAbi, parseEventLogs, slice } from 'viem';
 import { bscTestnet } from 'viem/chains';
 
 const node = createPublicClient({ chain: bscTestnet, transport: http(process.env.RPC_URL ?? 'https://bsc-testnet-rpc.publicnode.com', { timeout: 30_000, retryCount: 5, retryDelay: 1_000 }) });
@@ -12,6 +12,7 @@ const vaultAbi = parseAbi([
   'event AskBlocked(uint256 indexed id, uint32 strikes, uint64 nextAskAt)',
   'event AskPaid(uint256 indexed id, uint256 amount)',
   'function askCount() view returns (uint256)',
+  'function verifier() view returns (address)',
 ]);
 
 for (const name of ['flap', 'openfour']) {
@@ -43,4 +44,35 @@ for (const name of ['flap', 'openfour']) {
   const asks = await node.readContract({ address: run.vault, abi: vaultAbi, functionName: 'askCount' });
   console.log(`${name}: ${sentBy.length} transactions succeeded; ${holders.length} seats, ${balls.length} balls from a wallet with no seat, ask 1 blocked, ${run.paid.amount} paid on ask 2; asks on the vault today: ${asks}`);
 }
-console.log('ok: the recorded rounds match BSC testnet. All wallets in them are ours.');
+
+/** The code at `address` is what this repository compiles to. Skipped: values that a deployment fills in, and the hash of the
+ *  compiler's notes at the very end. It never runs, and changes with how a build groups its files. */
+async function sameCode(address, path) {
+  const name = path.split('/').at(-1);
+  const built = JSON.parse(readFileSync(new URL(`../artifacts/${path}.sol/${name}.json`, import.meta.url)));
+  const there = Buffer.from((await node.getCode({ address }) ?? '0x').slice(2), 'hex');
+  const filled = [...Object.values(built.immutableReferences ?? {}), ...Object.values(built.deployedLinkReferences ?? {}).flatMap(Object.values)].flat();
+  const here = Buffer.from(built.deployedBytecode.slice(2).replace(/__\$\w{34}\$__/g, '0'.repeat(40)), 'hex');
+  assert.equal(there.length, here.length, `${name}: code length`);
+  assert.equal(here.subarray(-53, -43).toString('hex'), 'a2646970667358221220', `${name}: the notes are where they should be`);
+  for (const { start, length } of [...filled, { start: here.length - 43, length: 32 }]) { there.fill(0, start, start + length); here.fill(0, start, start + length); }
+  assert.ok(there.equals(here), `${name}: code`);
+  console.log(`${name} at ${address}: ${here.length} bytes, the same code as this repository compiles to (skipped: ${filled.length} places filled in at deployment, and the metadata hash)`);
+}
+const evidence = (name) => JSON.parse(readFileSync(new URL(`../docs/evidence/${name}-testnet.json`, import.meta.url)));
+const { factory, vault: flapVault } = evidence('flap');
+const { template, vault: openfourVault } = evidence('openfour');
+const at = (address, signature, functionName) => node.readContract({ address, abi: parseAbi([signature]), functionName });
+const beacon = await at(factory, 'function beacon() view returns (address)', 'beacon');
+const implementation = await at(beacon, 'function implementation() view returns (address)', 'implementation');
+// Where ERC-1967 proxies keep their beacon.
+const slot = await node.getStorageAt({ address: flapVault, slot: '0xa3f0ad74e5423aebfd80d3ef4346578335a9a72aeaee59ff6cb3582b35133d50' });
+assert.equal(getAddress(slice(slot, 12)), beacon, 'the Flap vault runs the code its factory names');
+assert.ok((await node.getCode({ address: openfourVault })).includes(template.slice(2).toLowerCase()), 'the OpenFour vault is a clone of the template');
+await sameCode(factory, 'contracts/flap/BlackballFlapVaultFactory');
+await sameCode(implementation, 'contracts/flap/BlackballFlapVault');
+await sameCode(template, 'contracts/openfour/BlackballTaxVault');
+for (const vault of [flapVault, openfourVault]) {
+  await sameCode(await node.readContract({ address: vault, abi: vaultAbi, functionName: 'verifier' }), '@semaphore-protocol/contracts/base/SemaphoreVerifier');
+}
+console.log('ok: the recorded rounds and the deployed code match BSC testnet. All wallets in the rounds are ours.');

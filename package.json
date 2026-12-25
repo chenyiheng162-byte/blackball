@@ -15,7 +15,7 @@
     "web:build": "hardhat build && node scripts/build-web.mjs",
     "web:check": "node scripts/check-web.mjs",
     "testnet": "hardhat build && node scripts/testnet.mjs",
-    "verify:testnet": "node scripts/verify-testnet.mjs"
+    "verify:testnet": "hardhat build && node scripts/verify-testnet.mjs"
   },
   "devDependencies": {
     "@ethereumjs/common": "10.2.0",

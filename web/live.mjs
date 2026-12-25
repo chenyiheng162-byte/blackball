@@ -68,6 +68,7 @@ async function refresh() {
 async function open(address) {
   $('error').textContent = '';
   if (!isAddress(address)) throw new Error('That is not an address.');
+  $('seat-code').value = ''; // it was for the vault that was open before
   v = { address: getAddress(address) };
   let token;
   let asset;
@@ -115,12 +116,20 @@ act('connect', async () => {
   $('connect').hidden = true;
 });
 const secret = () => seatIdentity((message) => wallet.client.signMessage({ message }), v.address, bscTestnet.id);
+/** Remembers the account and vault, and stops if either was switched meanwhile: a seat taken with another one's code could never vote. */
+function pinned() {
+  const [who, where] = [me, v];
+  return () => { if (me !== who || v !== where) throw new Error('The account or the vault changed on the way. Start again.'); };
+}
 /** The secret, asked for twice: a wallet that signs the same message differently each time would lose its vote. */
 async function repeatableSecret() {
+  const same = pinned();
   say('Sign the message in your wallet. The signature is the secret for your seat.');
   const id = await secret();
   say('Sign the same message once more, to check that your wallet can repeat it.');
-  if ((await secret()).commitment !== id.commitment) throw new Error('This wallet does not sign the same way twice, so it could not vote later. Use another wallet.');
+  const again = await secret();
+  same();
+  if (again.commitment !== id.commitment) throw new Error('This wallet does not sign the same way twice, so it could not vote later. Use another wallet.');
   return id;
 }
 /** Let the vault lock one seat of tokens, unless it already may. */
@@ -129,8 +138,10 @@ async function allowSeat() {
   if (allowance < v.terms.seatSize) await send('Allow one seat of tokens', v.token.address, erc20, 'approve', [v.address, v.terms.seatSize]);
 }
 act('sit', async () => {
+  const same = pinned();
   const id = await repeatableSecret();
   await allowSeat();
+  same();
   await send('Take a seat', v.address, vaultAbi, 'takeSeat', [id.commitment]);
 });
 act('code', async () => {
@@ -156,6 +167,15 @@ act('make', async () => {
   say('The ball is ready. Switch your wallet to another account before you post it.');
 });
 act('copy', async () => { await navigator.clipboard.writeText($('ball').value); say('Copied.'); });
+/** The ball travels after the #, a part of the address that browsers do not send to the site. */
+act('link', async () => {
+  if (!$('ball').value) throw new Error('There is no ball in the box.');
+  const to = new URL(location.href);
+  to.search = new URLSearchParams({ vault: v.address, ...(query.get('rpc') && { rpc: query.get('rpc') }) });
+  to.hash = new URLSearchParams({ ball: $('ball').value });
+  await navigator.clipboard.writeText(to.href);
+  say('Link copied. Whoever opens it can post the ball from their own wallet, and learns that it came from you.');
+});
 act('post', async () => {
   let b;
   try { b = JSON.parse($('ball').value); } catch { throw new Error('There is no ball in the box.'); }
@@ -174,5 +194,11 @@ const first = query.get('vault') ?? Object.values(known.vaults ?? {})[0];
 if (first) {
   $('address').value = first;
   await open(first).catch((e) => { $('error').textContent = text(e); });
+  const given = new URLSearchParams(location.hash.slice(1)).get('ball');
+  if (given && v) {
+    $('ball').value = given;
+    say(v.stage === 2 ? 'Someone gave you a black ball to post. Connect a wallet, then press “Post this ball”. You pay the gas.' : 'This link carries a black ball, but no ballot is open on this vault now.');
+    $('objecting').scrollIntoView();
+  }
 }
 setInterval(() => { if (v && !document.hidden && !$('vault').hidden) refresh().catch(() => {}); }, 15_000);

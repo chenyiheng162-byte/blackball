@@ -108,21 +108,40 @@ act('open', () => open($('address').value.trim()));
 act('connect', async () => {
   await connect(async () => {
     me = wallet.address;
+    $('seat-code').value = '';
     $('who').textContent = me ? `Connected: ${me}` : '';
     await refresh();
   });
   $('connect').hidden = true;
 });
 const secret = () => seatIdentity((message) => wallet.client.signMessage({ message }), v.address, bscTestnet.id);
-act('sit', async () => {
+/** The secret, asked for twice: a wallet that signs the same message differently each time would lose its vote. */
+async function repeatableSecret() {
   say('Sign the message in your wallet. The signature is the secret for your seat.');
   const id = await secret();
-  // A wallet that signs the same message differently each time would lose its vote.
   say('Sign the same message once more, to check that your wallet can repeat it.');
   if ((await secret()).commitment !== id.commitment) throw new Error('This wallet does not sign the same way twice, so it could not vote later. Use another wallet.');
+  return id;
+}
+/** Let the vault lock one seat of tokens, unless it already may. */
+async function allowSeat() {
   const allowance = await node.readContract({ address: v.token.address, abi: erc20, functionName: 'allowance', args: [me, v.address] });
   if (allowance < v.terms.seatSize) await send('Allow one seat of tokens', v.token.address, erc20, 'approve', [v.address, v.terms.seatSize]);
+}
+act('sit', async () => {
+  const id = await repeatableSecret();
+  await allowSeat();
   await send('Take a seat', v.address, vaultAbi, 'takeSeat', [id.commitment]);
+});
+act('code', async () => {
+  if (!me) throw new Error('Connect a wallet first.');
+  $('seat-code').value = String((await repeatableSecret()).commitment);
+  say('Copy the seat code into the other page. Nothing was sent.');
+});
+act('allow', async () => {
+  if (!me) throw new Error('Connect a wallet first.');
+  await allowSeat();
+  say('The vault may now lock one seat of tokens from this wallet.');
 });
 act('leave', () => send('Leave', v.address, vaultAbi, 'leaveSeat', [BigInt(v.mine), pathOf(groupOf(v.table), v.mine)]));
 act('make', async () => {

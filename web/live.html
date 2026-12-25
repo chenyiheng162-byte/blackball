@@ -39,6 +39,13 @@
       <h2>Your seat</h2>
       <p id="seat-text">Connect a wallet to take a seat.</p>
       <div class="buttons"><button id="sit" hidden>Lock tokens and take a seat</button><button id="leave" hidden>Leave and get the tokens back</button></div>
+      <details id="elsewhere" style="margin-top:14px">
+        <summary>Taking the seat from another page, such as a launchpad’s page for this vault?</summary>
+        <p>That page asks for a seat code, and needs one seat of tokens allowed first. The code is public once you sit down; the signature behind it stays on this device.</p>
+        <div class="buttons"><button id="code" type="button">Show my seat code</button><button id="allow" type="button">Allow one seat of tokens</button></div>
+        <label for="seat-code">Seat code (the <code>commitment</code> of <code>takeSeat</code>)</label>
+        <input id="seat-code" readonly spellcheck="false">
+      </details>
     </div>
 
     <div class="panel" id="objecting">

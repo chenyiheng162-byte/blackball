@@ -16,7 +16,7 @@ Open the site and press **Drop a black ball**. No wallet is needed. The page run
 
 `launch.html` launches a token through Flap's Portal on testnet, with its tax going to a new Blackball vault. It refuses a block that needs more than 20 balls or seats worth more than 5% of the supply. It accepts notice and ballot periods as short as about 10 minutes, so holders must check them.
 
-`live.html` is the page for a real vault on BNB Chain testnet: take a seat, object, post a ball for someone else, ask, pay, leave.
+`live.html` is the page for a real vault on BNB Chain testnet: take a seat, object, post a ball for someone else, ask, pay, leave. If another page takes the seat, such as a launchpad's page for the vault, `live.html` gives the seat code (`takeSeat`'s `commitment`) and sets the token allowance.
 
 ```sh
 npm ci
@@ -25,6 +25,7 @@ npm run test:fork        # both launchpads' real contracts, on a local fork of B
 npm run web:build        # the site, in dist/
 npm run web:check        # uses the site in headless Chrome (set CHROME to its path if not on a Mac)
 npm run web:check launch # launches a token from the launch page, on a local fork of BSC testnet
+npm run verify:testnet   # checks the recorded testnet rounds against the chain; read only, no wallet
 ```
 
 Node 22.13 or newer.

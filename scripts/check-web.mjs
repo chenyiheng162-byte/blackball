@@ -117,7 +117,7 @@ async function live() {
   const { chain } = await import('../test/chain.mjs');
   const c = await chain();
   const { url, rpc } = await serve(c);
-  const [, creator, poster, h1] = c.wallets;
+  const [, creator, poster, h1, h2] = c.wallets;
   const token = await c.deploy('mocks/PlayToken');
   const wbnb = await c.deploy('mocks/PlayToken');
   const template = await c.deploy('openfour/BlackballTaxVault', [(await c.verifier()).address, 60, wbnb.address]);
@@ -130,6 +130,7 @@ async function live() {
   await c.sent(c.wallets[0].sendTransaction({ to: vault, value: eth('2') }));
   await c.sent(token.write.mint([c.wallets[0].account.address, eth('1000000')]));
   await c.sent(token.write.transfer([h1.account.address, eth('1000')]));
+  await c.sent(token.write.transfer([h2.account.address, eth('1000')]));
 
   const p = await page(1280, 900);
   p.on('dialog', (d) => { p.asked = d.message(); d.dismiss(); });
@@ -146,6 +147,20 @@ async function live() {
   await until('Take a seat: done');
   assert.equal(await v.read.seatsTaken(), 1);
 
+  // A second holder sits down from another page: this one only gives the seat code and the allowance.
+  await be(h2);
+  await p.waitForSelector('#sit:not([hidden])');
+  await p.click('#elsewhere summary');
+  await p.click('#allow');
+  await until('may now lock one seat');
+  await p.click('#code');
+  await until('Copy the seat code');
+  const code = BigInt(await p.$eval('#seat-code', (e) => e.value));
+  await c.sent(v.write.takeSeat([code], { account: h2.account }));
+  assert.equal(await v.read.seatsTaken(), 2);
+  await be(poster);
+  await p.waitForFunction(() => document.querySelector('#seat-code').value === '');
+
   await be(creator);
   await p.waitForSelector('#asking:not([hidden])');
   await p.type('#amount', '1.5');
@@ -157,6 +172,17 @@ async function live() {
   await p.waitForSelector('#make:not([disabled])');
   await p.click('#make');
   await until('ball is ready');
+  // The seat taken from outside can make a ball too, so its code was the right one.
+  await be(h2);
+  await p.waitForSelector('#make:not([disabled])');
+  await p.$eval('#ball', (e) => { e.value = ''; });
+  await p.click('#make');
+  await p.waitForFunction(() => document.querySelector('#ball').value !== '');
+  await be(h1);
+  await p.waitForSelector('#make:not([disabled])');
+  await p.$eval('#ball', (e) => { e.value = ''; });
+  await p.click('#make');
+  await p.waitForFunction(() => document.querySelector('#ball').value !== '');
   await p.shot('live');
   await p.click('#post');
   await until('Not posted');

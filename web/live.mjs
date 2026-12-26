@@ -1,11 +1,22 @@
-import { formatUnits, getAddress, isAddress, parseUnits, zeroAddress } from 'viem';
+import { formatUnits, getAddress, isAddress, parseAbi, parseUnits, zeroAddress } from 'viem';
 import { bscTestnet } from 'viem/chains';
 import { vault as vaultAbi } from 'virtual:abi';
-import { erc20 } from '../src/flap.mjs';
+import { erc20, FLAP } from '../src/flap.mjs';
 import { groupOf, makeBall, pathOf, seatIdentity } from '../src/table.mjs';
 import { connect, node, query, send as sendTx, wallet } from './chain.mjs';
 
 const $ = (id) => document.getElementById(id);
+/** A Flap token that trades against the test dollar can be bought here: anyone may mint that dollar. */
+const router = parseAbi([
+  'function getAmountsIn(uint256,address[]) view returns (uint256[])',
+  'function swapExactTokensForTokensSupportingFeeOnTransferTokens(uint256,uint256,address[],address,uint256)',
+]);
+/** At most six decimals on screen, unless that would show nothing. */
+const amountText = (x, decimals) => {
+  const all = formatUnits(x, decimals);
+  const short = all.replace(/(\.\d{6})\d+$/, '$1').replace(/\.?0+$/, (z) => (z.startsWith('.') ? '' : z));
+  return x && !Number(short) ? all : short;
+};
 const STAGE = ['Nobody has asked for anything', 'An ask is waiting for its ballot', 'Voting is open', 'The ask went through', 'The ask was blocked', 'The last ask was paid'];
 const zk = { wasm: new URL('zk/semaphore-20.wasm', document.baseURI).href, zkey: new URL('zk/semaphore-20.zkey', document.baseURI).href };
 
@@ -34,8 +45,9 @@ async function refresh() {
   const size = await read('tableSize');
   const table = [];
   for (let i = 0n; i < size; i += 200n) table.push(...await read('table', [i, i + 200n]));
-  Object.assign(v, { stage, pot, terms, askCount, ask, size, table, now: now.timestamp });
-  const money = (x) => `${formatUnits(x, v.asset.decimals)} ${v.asset.symbol}`;
+  const balance = me ? await node.readContract({ address: v.token.address, abi: erc20, functionName: 'balanceOf', args: [me] }) : 0n;
+  Object.assign(v, { stage, pot, terms, askCount, ask, size, table, balance, now: now.timestamp });
+  const money = (x) => `${amountText(x, v.asset.decimals)} ${v.asset.symbol}`;
   $('headline').textContent = STAGE[stage];
   const rows = [
     ['Tax held', money(pot)],
@@ -56,9 +68,11 @@ async function refresh() {
   v.mine = mine;
   $('sit').hidden = !me || mine >= 0;
   $('leave').hidden = mine < 0;
+  const short = Boolean(me) && mine < 0 && balance < terms.seatSize;
+  $('buy').hidden = !(short && v.asset.address === FLAP.dollar);
   $('leave').disabled = stage === 2;
   $('seat-text').textContent = !me ? 'Connect a wallet to take a seat.'
-    : mine < 0 ? `This wallet has no seat. One seat locks ${formatUnits(terms.seatSize, v.token.decimals)} ${v.token.symbol}; you get them back when you leave.`
+    : mine < 0 ? `This wallet has no seat. One seat locks ${formatUnits(terms.seatSize, v.token.decimals)} ${v.token.symbol}; you get them back when you leave.${short ? ` It holds ${amountText(balance, v.token.decimals)}.` : ''}`
       : `This wallet holds seat ${mine + 1}.${stage === 2 ? ' It is locked while voting is open.' : ''}`;
   $('make').disabled = !(stage === 2 && mine >= 0 && mine < (ask.frozen ? ask.size : Number(size)));
   $('post').disabled = !(stage === 2 && me);
@@ -137,8 +151,28 @@ async function allowSeat() {
   const allowance = await node.readContract({ address: v.token.address, abi: erc20, functionName: 'allowance', args: [me, v.address] });
   if (allowance < v.terms.seatSize) await send('Allow one seat of tokens', v.token.address, erc20, 'approve', [v.address, v.terms.seatSize]);
 }
+/** Buys a little more than one seat of tokens with freshly minted test dollars. It costs test BNB for gas only. */
+act('buy', async () => {
+  const same = pinned();
+  const path = [FLAP.dollar, v.token.address];
+  const seat = v.terms.seatSize;
+  // 15% over, because the token takes its tax out of what is bought.
+  const [cost] = await node.readContract({ address: FLAP.router, abi: router, functionName: 'getAmountsIn', args: [seat * 115n / 100n, path] });
+  const dollars = (functionName, ...args) => node.readContract({ address: FLAP.dollar, abi: erc20, functionName, args });
+  if (await dollars('balanceOf', me) < cost) await send('Get test dollars', FLAP.dollar, erc20, 'mint', [me, cost]);
+  same();
+  if (await dollars('allowance', me, FLAP.router) < cost) await send('Let the exchange use them', FLAP.dollar, erc20, 'approve', [FLAP.router, cost]);
+  same();
+  const { timestamp } = await node.getBlock();
+  await send('Buy tokens', FLAP.router, router, 'swapExactTokensForTokensSupportingFeeOnTransferTokens', [cost, seat, path, me, timestamp + 3600n]);
+});
 act('sit', async () => {
   const same = pinned();
+  await refresh();
+  if (v.balance < v.terms.seatSize) {
+    // Said before any signature or approval, which would cost gas for nothing.
+    return say(`This wallet holds ${amountText(v.balance, v.token.decimals)} ${v.token.symbol}, and a seat locks ${formatUnits(v.terms.seatSize, v.token.decimals)}.${$('buy').hidden ? ' Get the token on its launchpad first.' : ' Press “Get test tokens” first.'}`);
+  }
   const id = await repeatableSecret();
   await allowSeat();
   same();

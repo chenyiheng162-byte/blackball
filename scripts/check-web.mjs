@@ -304,6 +304,32 @@ async function launch() {
     await p.waitForSelector('#vault:not([hidden])');
     assert.match(await p.words('#facts'), /One seat1000 TRUST/);
     console.log('launch: a token launched from the page through Flap’s Portal, and its vault opens');
+
+    // Someone who has none of the token: told so before anything is sent, then buys it on the page and sits down.
+    const [, buyer] = c.wallets;
+    await c.rpc('hardhat_setBalance', buyer.account.address, '0x56bc75e2d63100000');
+    const q = await page(375, 812);
+    await inject(q, url, buyer.account.address);
+    await q.goto(`${base}live.html?vault=${vault}&rpc=${encodeURIComponent(url)}`);
+    await q.waitForSelector('#vault:not([hidden])');
+    await q.click('#connect');
+    await q.waitForSelector('#buy:not([hidden])');
+    await q.shot('no-tokens-375');
+    const sent = () => c.pub.getTransactionCount({ address: buyer.account.address });
+    const before = await sent();
+    await q.click('#sit');
+    await q.waitForFunction(() => /holds 0 TRUST.*Get test tokens/.test(document.querySelector('#status').textContent));
+    assert.equal(await sent(), before, 'nothing was sent for a seat that cannot be paid for');
+    await q.click('#buy');
+    await q.waitForFunction(() => /Buy tokens: done|reverted|Error/.test(document.querySelector('#status').textContent));
+    await q.waitForSelector('#buy[hidden]');
+    await q.click('#sit');
+    await q.waitForFunction(() => /Take a seat: done/.test(document.querySelector('#status').textContent));
+    assert.equal(await c.at(c.abi('flap/BlackballFlapVault'), vault).read.seatsTaken(), 1);
+    assert.ok(await fits(q), 'no sideways scroll on the vault page at 375');
+    await q.shot('seated-375');
+    await q.close();
+    console.log('launch: a wallet without the token bought it on the vault page and took a seat');
   }
   rpc.close();
 }

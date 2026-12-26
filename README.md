@@ -28,7 +28,7 @@ BNB Chain Privacy Hackathon, tracks: Flap (*Privacy-Powered Token Launches*) and
 
 `launch.html` launches a token through Flap's Portal on testnet, with its tax going to a new Blackball vault. It refuses a block that needs more than 20 balls or seats worth more than 5% of the supply. It accepts notice and ballot periods as short as about 10 minutes, so holders must check them.
 
-`live.html` is the page for a real vault on BNB Chain testnet: take a seat, object, post a ball for someone else (they can send it to you as a link), ask, pay, leave. If another page takes the seat, such as a launchpad's page for the vault, `live.html` gives the seat code (`takeSeat`'s `commitment`) and sets the token allowance.
+`live.html` is the page for a real vault on BNB Chain testnet: take a seat, object, post a ball for someone else (they can send it to you as a link), ask, pay, leave. A wallet without the token is told so before anything is sent; on a Flap vault the page can also mint Flap's test dollars and buy enough for a seat, so test BNB for gas is all you need. If another page takes the seat, such as a launchpad's page for the vault, `live.html` gives the seat code (`takeSeat`'s `commitment`) and sets the token allowance.
 
 ```sh
 npm ci

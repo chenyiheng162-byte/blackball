@@ -111,10 +111,7 @@ const tries = {
   twice: (w) => w.post(w.mine),
   take: (w) => w.vault.send(address('creator'), 'pay'),
   leave: async (w) => w.vault.send(holder(YOU), 'leaveSeat', [BigInt(YOU), pathOf(await w.group(), YOU)]),
-  late: async (w) => {
-    if (!w.ids[SEATS]) await w.sit(SEATS);
-    await w.post(await w.ball(SEATS));
-  },
+  late: (w) => w.post(w.lateBall),
   forge: async (w) => w.post({ nullifier: w.mine.nullifier + 1n, proof: w.mine.proof }),
 };
 
@@ -138,13 +135,19 @@ const api = {
     await w.vault.send(address('poster'), 'pay');
     return w.view();
   },
-  async attempt(name) {
+  async attempt(name, progress) {
     cheat ??= (async () => {
       const w = await world();
       await w.post(w.mine = await w.ball(YOU));
       return w;
     })();
     const w = await cheat;
+    // The late holder's seat and proof are preparation too; only the post is the dishonest transaction.
+    if (name === 'late' && !w.lateBall) {
+      if (!w.ids[SEATS]) await w.sit(SEATS);
+      w.lateBall = await w.ball(SEATS);
+    }
+    progress?.('sending');
     return refusal(() => tries[name](w));
   },
   /** The creator tries to collect the blocked ask, on the visitor's own ballot. */
@@ -164,7 +167,7 @@ const api = {
 
 self.onmessage = async ({ data: { id, method, args } }) => {
   try {
-    self.postMessage({ id, result: await api[method](...args) });
+    self.postMessage({ id, result: await api[method](...args, (progress) => self.postMessage({ id, progress })) });
   } catch (e) {
     self.postMessage({ id, error: String(e?.message ?? e) });
   }

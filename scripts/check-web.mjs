@@ -46,6 +46,7 @@ async function demo() {
     assert.ok(await p.$$eval('#table .drop', (balls) => balls.every((b) => b.getBoundingClientRect().bottom < window.innerHeight)), 'the black balls are on the first screen');
     assert.ok(await p.$eval('#object', (b) => b.getBoundingClientRect().bottom <= window.innerHeight), `the main button is on the first screen at ${width}`);
     await p.shot(`home-${width}`);
+    assert.match(await p.words('#first-click'), /First click builds the contract and proofs in this tab \(~10 s, a few MB\)/, 'the first click says what it costs');
     const from = Date.now();
     await p.click('#object');
     await p.waitForSelector('#after:not([hidden])');
@@ -79,6 +80,7 @@ async function demo() {
       const want = { take: 'WrongStage', twice: 'AlreadyDropped', late: 'BadProof', leave: 'BallotRunning', forge: 'BadProof' };
       for (const [name, error] of Object.entries(want)) {
         await p.click(`[data-try="${name}"]`);
+        if (name === 'take') assert.match(await p.$eval(`[data-try="${name}"]`, (b) => b.nextElementSibling.textContent), /Preparing/, 'a cheat being prepared does not claim to be sending');
         await p.waitForFunction((n) => /\(\w+\)|went|Could/.test(document.querySelector(`[data-try="${n}"]`).nextElementSibling.textContent), {}, name);
         assert.match(await p.$eval(`[data-try="${name}"]`, (b) => b.nextElementSibling.textContent), new RegExp(`Refused.*${error}`), name);
       }

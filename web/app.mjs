@@ -4,7 +4,8 @@ const $ = (id) => document.getElementById(id);
 const worker = new Worker(new URL('sandbox.js', document.baseURI), { type: 'module' });
 const waiting = new Map();
 let calls = 0;
-worker.onmessage = ({ data: { id, result, error } }) => {
+worker.onmessage = ({ data: { id, result, error, progress } }) => {
+  if (progress) return waiting.get(id)?.onProgress?.(progress);
   const { yes, no } = waiting.get(id);
   waiting.delete(id);
   if (error === undefined) yes(result);
@@ -15,7 +16,8 @@ worker.onerror = (e) => {
   waiting.clear();
 };
 const chain = (method, ...args) => new Promise((yes, no) => {
-  waiting.set(++calls, { yes, no });
+  const onProgress = typeof args.at(-1) === 'function' ? args.pop() : undefined;
+  waiting.set(++calls, { yes, no, onProgress });
   worker.postMessage({ id: calls, method, args });
 });
 const bnb = (wei) => `${Number(formatEther(wei)).toLocaleString('en', { maximumFractionDigits: 2 })} BNB`;
@@ -82,9 +84,10 @@ let isReady = false;
 ready.then(() => { isReady = true; }, () => {});
 function busy(on) {
   $('object').disabled = $('pass').disabled = on;
+  if (on) $('first-click').hidden = true; // the status line says what is happening now
 }
 async function wait() {
-  if (!isReady) $('status').textContent = 'Setting the table: deploying the contract in this tab and making the other two proofs…';
+  if (!isReady) $('status').textContent = 'Setting the table: deploying the contract in this tab and making the other two proofs. About 10 s the first time…';
   await ready;
 }
 
@@ -200,9 +203,11 @@ document.querySelectorAll('[data-try]').forEach((button) => {
   const out = button.nextElementSibling;
   button.onclick = async () => {
     button.disabled = true;
-    out.textContent = 'Sending…';
+    // Building the ballot and making proofs comes first; nothing is sent until the worker says so.
+    out.textContent = 'Preparing the same ballot in this tab…';
     try {
-      const { refused, error } = await chain('attempt', button.dataset.try);
+      const { refused, error } = await chain('attempt', button.dataset.try,
+        (stage) => { if (stage === 'sending') out.textContent = 'Sending the dishonest transaction…'; });
       out.className = refused ? '' : 'open';
       out.replaceChildren(Object.assign(document.createElement('strong'), { textContent: refused ? 'Refused. ' : 'It went through. ' }),
         refused ? `${WHY[error] ?? ''} (${error})` : 'That should not happen.');

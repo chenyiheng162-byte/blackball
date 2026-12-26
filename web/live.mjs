@@ -38,6 +38,7 @@ const say = (s) => { $('status').textContent = s; };
 const when = (t) => new Date(Number(t) * 1000).toLocaleString();
 
 async function refresh() {
+  const shown = v;
   const [stage, pot, terms, askCount, seats, now] = await Promise.all([
     read('stage'), read('pot'), read('terms'), read('askCount'), read('seatsTaken'), node.getBlock(),
   ]);
@@ -46,6 +47,8 @@ async function refresh() {
   const table = [];
   for (let i = 0n; i < size; i += 200n) table.push(...await read('table', [i, i + 200n]));
   const balance = me ? await node.readContract({ address: v.token.address, abi: erc20, functionName: 'balanceOf', args: [me] }) : 0n;
+  // Another vault was opened while this one was being read: its numbers must not be written into that one.
+  if (v !== shown) return;
   Object.assign(v, { stage, pot, terms, askCount, ask, size, table, balance, now: now.timestamp });
   const money = (x) => `${amountText(x, v.asset.decimals)} ${v.asset.symbol}`;
   $('headline').textContent = STAGE[stage];
@@ -81,6 +84,9 @@ async function refresh() {
 
 async function open(address) {
   $('error').textContent = '';
+  // The last vault goes off the screen first: after a bad address it must not look like the answer.
+  $('vault').hidden = true;
+  v = undefined;
   if (!isAddress(address)) throw new Error('That is not an address.');
   $('seat-code').value = ''; // it was for the vault that was open before
   v = { address: getAddress(address) };

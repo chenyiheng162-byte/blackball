@@ -262,6 +262,17 @@ async function live() {
   console.log('live: left with every token, and an unopposed ask was paid');
   await p.goto(`${base}live.html?vault=${token.address}&rpc=${encodeURIComponent(url)}`);
   await p.waitForFunction(() => /no Blackball vault/.test(document.querySelector('#error').textContent));
+  // A vault on screen goes away when the next address turns out not to be one.
+  const enter = async (address) => { await p.$eval('#address', (e, a) => { e.value = a; }, address); await p.click('#open button'); };
+  const before = problems.length; // the page logs a refused address to the console, as it should
+  for (const bad of [token.address, 'not an address']) {
+    await enter(vault);
+    await p.waitForSelector('#vault:not([hidden])');
+    await enter(bad);
+    await p.waitForFunction(() => document.querySelector('#error').textContent !== '');
+    assert.equal(await p.$eval('#vault', (e) => e.hidden), true, `the old vault stayed up after ${bad}`);
+  }
+  problems.length = before;
   rpc.close();
 }
 

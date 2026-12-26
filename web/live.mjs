@@ -49,10 +49,10 @@ async function refresh() {
   // Every read is of the vault that was open when this refresh began, so a vault
   // opened meanwhile cannot have the last one's numbers written into it.
   const here = (functionName, args = []) => node.readContract({ address: shown.address, abi: vaultAbi, functionName, args });
-  let stage, pot, terms, askCount, seats, now, ask, size, table, balance;
+  let stage, pot, terms, askCount, seats, now, ask, size, table, balance, nextAskAt;
   try {
-    [stage, pot, terms, askCount, seats, now] = await Promise.all([
-      here('stage'), here('pot'), here('terms'), here('askCount'), here('seatsTaken'), node.getBlock(),
+    [stage, pot, terms, askCount, seats, now, nextAskAt] = await Promise.all([
+      here('stage'), here('pot'), here('terms'), here('askCount'), here('seatsTaken'), node.getBlock(), here('nextAskAt'),
     ]);
     ask = askCount ? await here('getAsk', [askCount]) : undefined;
     size = await here('tableSize');
@@ -86,6 +86,8 @@ async function refresh() {
     const crowd = ask.frozen ? ask.seats : seats;
     if (stage === 2 && crowd < 2 * terms.ballsToBlock) rows.push(['Careful', `Only ${crowd} seats can vote. In a crowd that small, a guess about you may be right.`]);
   }
+  // A block makes the creator wait; without the time, the form below looks usable when it is not.
+  if (nextAskAt > now.timestamp) rows.push(['Next ask', `not before ${when(nextAskAt)}`]);
   $('facts').replaceChildren(...rows.flatMap(([k, t]) => [Object.assign(document.createElement('dt'), { textContent: k }), Object.assign(document.createElement('dd'), { textContent: t })]));
   $('pay').hidden = !(stage === 3 && me);
   const mine = table.findIndex((s) => me && s.holder.toLowerCase() === me.toLowerCase());
@@ -317,7 +319,13 @@ act('post', async () => {
   $('ball').value = ''; // a posted ball is spent; leaving it in the box invites posting it again
   staleSaid = '';
 });
-act('asking', () => send('Ask', v.address, vaultAbi, 'ask', [parseUnits($('amount').value.trim(), v.asset.decimals), $('reason').value.trim()]));
+act('asking', () => {
+  const raw = $('amount').value.trim();
+  const amount = /^(\d+(\.\d*)?|\.\d+)$/.test(raw) ? parseUnits(raw, v.asset.decimals) : 0n;
+  // Zero would reach the contract and come back as "the vault holds less than that", which is not what is wrong.
+  if (!amount) throw new Error('Write the amount as a number above zero, with a dot for decimals, such as 0.5.');
+  return send('Ask', v.address, vaultAbi, 'ask', [amount, $('reason').value.trim()]);
+});
 act('pay', () => send('Pay', v.address, vaultAbi, 'pay'));
 
 const known = await fetch('deployments.json').then((r) => r.json()).catch(() => ({}));

@@ -123,6 +123,45 @@ async function launchForm() {
   console.log('launch form: the summary echoes the rounded tax, the exact wait and a fractional seat');
 }
 
+/** Switching accounts while a launch is on its way must not launch a token whose tax goes to the first one. */
+async function launchSwitched() {
+  const [first, second] = [`0x${'11'.repeat(20)}`, `0x${'22'.repeat(20)}`];
+  const sent = [];
+  let calls = 0;
+  let asked;
+  let release;
+  const reading = new Promise((r) => { asked = r; });
+  const held = new Promise((r) => { release = r; });
+  // A stand-in node: plenty of test dollars and allowance, and it holds the second read until the account has changed.
+  const { rpc, url } = await serve({ rpc: async (method) => {
+    if (method === 'eth_chainId') return '0x61';
+    if (method === 'eth_call') {
+      if (++calls === 2) { asked(); await held; }
+      return `0x${'f'.repeat(64)}`;
+    }
+    sent.push(method);
+    throw new Error('not in this stand-in');
+  } });
+  const p = await page(375, 812);
+  await inject(p, url, first);
+  await p.goto(`${base}launch.html?factory=${first}&rpc=${encodeURIComponent(url)}`);
+  assert.ok(await fits(p), 'no sideways scroll on the launch page at 375');
+  await p.click('#connect');
+  await p.waitForSelector('#go:not([disabled])');
+  const logged = problems.length; // the page logs the refused launch to the console
+  await p.click('#go');
+  await reading;
+  await p.evaluate((a) => window.ethereum.use(a), second);
+  release();
+  await p.waitForSelector('#go:not([disabled])');
+  assert.match(await p.words('#status'), /account changed on the way, so nothing was launched/);
+  assert.deepEqual(sent, [], 'nothing was sent for the launch');
+  problems.length = logged;
+  await p.close();
+  rpc.close();
+  console.log('launch form: switching accounts mid-way stops the launch');
+}
+
 /** The local chain over HTTP, like a public node. */
 async function serve(c) {
   const fail = new Set(); // methods the node refuses to answer
@@ -302,6 +341,7 @@ async function live() {
   assert.equal(await late.$eval('#ball', (e) => e.value), '', 'an expired ball was put in the box');
   await late.close();
   await p.waitForFunction(() => /blocked/.test(document.querySelector('#headline').textContent));
+  assert.match(await p.words('#facts'), /Next asknot before \S/, 'a blocked vault says when the creator may ask again');
   console.log('live: sat down, asked, objected through a link that another wallet posted; the vault is at stage', await v.read.stage());
 
   await be(h1);
@@ -313,6 +353,15 @@ async function live() {
   await c.wait(1300);
   await be(creator);
   await p.waitForSelector('#asking:not([hidden])');
+  const refusedAmount = problems.length; // each refused amount is logged to the console
+  const asks = await v.read.askCount();
+  for (const bad of ['0', '', '-1', '1,5']) {
+    await p.$eval('#amount', (e, x) => { e.value = x; document.querySelector('#status').textContent = ''; }, bad);
+    await p.click('#asking button');
+    await until('a number above zero');
+  }
+  assert.equal(await v.read.askCount(), asks);
+  problems.length = refusedAmount;
   await p.$eval('#amount', (e) => { e.value = '0.5'; });
   await p.click('#asking button');
   await until('Ask: done');
@@ -469,6 +518,7 @@ async function launch() {
 
 try {
   if (!only || only === 'launch') await launchForm();
+  if (!only || only === 'launch') await launchSwitched();
   if (!only || only === 'demo') await demo();
   if (!only || only === 'live') await live();
   if (only === 'launch') await launch(); // needs a public node

@@ -101,12 +101,14 @@ async function demo() {
 
 /** The local chain over HTTP, like a public node. */
 async function serve(c) {
+  const fail = new Set(); // methods the node refuses to answer
   const rpc = createServer(async (req, res) => {
     const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
     if (req.method === 'OPTIONS') return res.writeHead(204, cors).end();
     let body = '';
     for await (const x of req) body += x;
     const one = async ({ id, method, params }) => {
+      if (fail.has(method)) return { jsonrpc: '2.0', id, error: { code: -32000, message: 'the node is down' } };
       try { return { jsonrpc: '2.0', id, result: await c.rpc(method, ...(params ?? [])) }; } catch (e) {
         return { jsonrpc: '2.0', id, error: { code: e.code ?? -32000, message: e.message, data: e.data?.data ?? e.data } };
       }
@@ -115,7 +117,7 @@ async function serve(c) {
     res.writeHead(200, { ...cors, 'content-type': 'application/json' }).end(JSON.stringify(Array.isArray(q) ? await Promise.all(q.map(one)) : await one(q)));
   });
   await new Promise((r) => rpc.listen(0, '127.0.0.1', r));
-  return { rpc, url: `http://127.0.0.1:${rpc.address().port}` };
+  return { rpc, fail, url: `http://127.0.0.1:${rpc.address().port}` };
 }
 /** A wallet extension that signs whatever it is asked to. `fresh`: it sits on another chain and, like MetaMask,
  *  has never heard of BNB Chain testnet until a page adds it. */
@@ -145,7 +147,7 @@ const inject = (p, url, account, fresh = false) => p.evaluateOnNewDocument((node
 async function live() {
   const { chain } = await import('../test/chain.mjs');
   const c = await chain();
-  const { url, rpc } = await serve(c);
+  const { url, rpc, fail } = await serve(c);
   const [, creator, poster, h1, h2] = c.wallets;
   const token = await c.deploy('mocks/PlayToken');
   const wbnb = await c.deploy('mocks/PlayToken');
@@ -265,6 +267,15 @@ async function live() {
   await until('Pay: done');
   assert.equal(await v.read.pot(), eth('1.5'));
   console.log('live: left with every token, and an unopposed ask was paid');
+  // Sent, then the node cannot say what became of it: the page must not leave that looking like nothing happened.
+  await be(h1);
+  await p.waitForSelector('#sit:not([hidden])');
+  const logged = problems.length;
+  fail.add('eth_getTransactionReceipt');
+  await p.click('#allow');
+  await until('sent, but the result could not be read[\\s\\S]*Check transaction 0x[0-9a-f]{64}');
+  fail.clear();
+  problems.length = logged;
   await p.goto(`${base}live.html?vault=${token.address}&rpc=${encodeURIComponent(url)}`);
   await p.waitForFunction(() => /no Blackball vault/.test(document.querySelector('#error').textContent));
   // A vault on screen goes away when the next address turns out not to be one.

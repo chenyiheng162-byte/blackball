@@ -104,6 +104,25 @@ async function demo() {
   console.log('demo: letting it pass pays the creator');
 }
 
+/** The launch form says the terms that will actually be used, after rounding. */
+async function launchForm() {
+  const p = await page(1280, 900);
+  await p.goto(`${base}launch.html`);
+  await p.waitForFunction(() => /3 seats can block an ask/.test(document.querySelector('#summary').textContent));
+  assert.match(await p.words('#summary'), /Tax: buys 3\.00%, sells 5\.00%\. You wait 72 hours \(259,200 seconds\)/);
+  assert.match(await p.$eval('label[for="seat"]', (e) => e.textContent), /fractions allowed/);
+  const set = (id, value) => p.$eval(id, (e, x) => { e.value = x; e.dispatchEvent(new Event('input', { bubbles: true })); }, value);
+  await set('#buy', '3.14159'); // rounded to basis points before it is used
+  assert.match(await p.words('#summary'), /Tax: buys 3\.14%, sells 5\.00%/);
+  await set('#seat', '1000.5');
+  assert.match(await p.words('#summary'), /locking 3,001\.5 tokens/);
+  await set('#notice', '24.999'); // the hours are rounded for display; the seconds are exact
+  assert.match(await p.words('#summary'), /\(262,796 seconds\)/);
+  assert.deepEqual(p.outside, [], 'the launch form contacts nobody else');
+  await p.close();
+  console.log('launch form: the summary echoes the rounded tax, the exact wait and a fractional seat');
+}
+
 /** The local chain over HTTP, like a public node. */
 async function serve(c) {
   const fail = new Set(); // methods the node refuses to answer
@@ -447,6 +466,7 @@ async function launch() {
 }
 
 try {
+  if (!only || only === 'launch') await launchForm();
   if (!only || only === 'demo') await demo();
   if (!only || only === 'live') await live();
   if (only === 'launch') await launch(); // needs a public node

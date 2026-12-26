@@ -32,7 +32,7 @@ BNB Chain Privacy Hackathon, tracks: Flap (*Privacy-Powered Token Launches*) and
 
 ```sh
 npm ci
-npm test                 # 13 tests with real proofs, on a local chain
+npm test                 # 13 vault tests with real proofs on a local chain, and 2 of the pages' sending
 npm run test:fork        # both launchpads' real contracts, on a local fork of BSC testnet
 npm run web:build        # the site, in dist/
 npm run web:check        # uses the site in headless Chrome (set CHROME to its path if not on a Mac)

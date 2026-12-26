@@ -236,6 +236,8 @@ async function live() {
   assert.ok(!new URL(link).search.includes('proof') && link.includes('#ball='), 'the ball is not in the part of the address that a server sees');
   const other = await page(375, 812);
   await inject(other, url, poster.account.address);
+  // The link scrolls down to the ball. Scrolled smoothly, the button can move out from under the click on it.
+  await other.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
   await other.goto(link);
   await other.waitForFunction(() => /gave you a black ball/.test(document.querySelector('#status').textContent));
   await other.click('#connect');

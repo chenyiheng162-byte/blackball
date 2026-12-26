@@ -239,6 +239,29 @@ async function live() {
   await until('Link copied');
   const link = await p.evaluate(() => window.copied);
   assert.ok(!new URL(link).search.includes('proof') && link.includes('#ball='), 'the ball is not in the part of the address that a server sees');
+  // Copying checks the ball first: garbage, an empty box and another ask's ball copy nothing.
+  const refusedCopy = problems.length; // the page logs each refused copy to the console
+  const put = (text) => p.$eval('#ball', (e, t) => { e.value = t; document.querySelector('#status').textContent = ''; }, text);
+  await put('garbage-not-json');
+  await p.click('#copy');
+  await until('That is not a black ball');
+  assert.equal(await p.evaluate(() => window.copied), link, 'garbage was copied');
+  await put('garbage-not-json');
+  await p.click('#link');
+  await until('That is not a black ball');
+  assert.equal(await p.evaluate(() => window.copied), link, 'garbage was copied as a link');
+  await put('');
+  await p.click('#copy');
+  await until('There is no ball in the box');
+  assert.equal(await p.evaluate(() => window.copied), link, 'an empty box was copied');
+  const wrongAsk = JSON.parse(new URLSearchParams(new URL(link).hash.slice(1)).get('ball'));
+  wrongAsk.ask = String(Number(wrongAsk.ask) + 1);
+  await put(JSON.stringify(wrongAsk));
+  await p.click('#copy');
+  await until('another vault or ask');
+  assert.equal(await p.evaluate(() => window.copied), link, 'another ask\'s ball was copied');
+  problems.length = refusedCopy;
+  await put('');
   const other = await page(375, 812);
   await inject(other, url, poster.account.address);
   // The link scrolls down to the ball. Scrolled smoothly, the button can move out from under the click on it.
@@ -252,6 +275,13 @@ async function live() {
   await other.click('#post');
   await other.waitForFunction(() => /Post the ball: done/.test(document.querySelector('#status').textContent));
   await other.close();
+  const stale = new URL(link);
+  stale.hash = new URLSearchParams({ ball: JSON.stringify(wrongAsk) });
+  const late = await page(375, 812);
+  await late.goto(stale.href);
+  await late.waitForFunction(() => /black ball for ask 2, but this vault is on ask 1/.test(document.querySelector('#status').textContent));
+  assert.equal(await late.$eval('#ball', (e) => e.value), '', 'an expired ball was put in the box');
+  await late.close();
   await p.waitForFunction(() => /blocked/.test(document.querySelector('#headline').textContent));
   console.log('live: sat down, asked, objected through a link that another wallet posted; the vault is at stage', await v.read.stage());
 
@@ -283,6 +313,31 @@ async function live() {
   await until('sent, but the result could not be read[\\s\\S]*Check transaction 0x[0-9a-f]{64}');
   fail.clear();
   problems.length = logged;
+  // A ball made for an ask whose ballot has since closed is refused by the page, not sent to the contract.
+  await be(h1);
+  await p.waitForSelector('#sit:not([hidden])');
+  await p.click('#sit');
+  await until('Take a seat: done');
+  await be(creator);
+  await p.waitForSelector('#asking:not([hidden])');
+  await p.$eval('#amount', (e) => { e.value = '0.1'; });
+  await p.click('#asking button');
+  await until('Ask: done');
+  await c.wait(601);
+  await be(h1);
+  await p.waitForSelector('#make:not([disabled])');
+  await p.click('#make');
+  await until('ball is ready');
+  await be(poster);
+  await p.waitForSelector('#post:not([disabled])');
+  await c.wait(601); // the ballot closes while the page still shows it open
+  const refusedPost = problems.length;
+  await p.click('#post');
+  await until('no longer open');
+  assert.equal(Number((await v.read.getAsk([3n])).balls), 0, 'a ball was posted after the ballot closed');
+  problems.length = refusedPost;
+  await p.waitForFunction(() => /ball in the box cannot be posted/.test(document.querySelector('#status').textContent), { timeout: 30_000 });
+  console.log('live: copy and link check the ball, posting rechecks the ask, and a stale ball is pointed out');
   await p.goto(`${base}live.html?vault=${token.address}&rpc=${encodeURIComponent(url)}`);
   await p.waitForFunction(() => /no Blackball vault/.test(document.querySelector('#error').textContent));
   // A vault on screen goes away when the next address turns out not to be one.
@@ -292,11 +347,17 @@ async function live() {
   await enter(vault);
   await p.waitForFunction(() => document.querySelector('#ball').value === '');
   for (const bad of [token.address, 'not an address']) {
+    await p.$eval('#ball', (e) => { e.value = 'leftover'; });
     await enter(vault);
     await p.waitForSelector('#vault:not([hidden])');
+    assert.equal(await p.$eval('#ball', (e) => e.value), '', 'the last ball stayed in the box after opening a vault');
+    await p.$eval('#ball', (e) => { e.value = 'leftover'; document.querySelector('#seat-code').value = 'leftover'; document.querySelector('#status').textContent = 'Copied.'; });
     await enter(bad);
     await p.waitForFunction(() => document.querySelector('#error').textContent !== '');
     assert.equal(await p.$eval('#vault', (e) => e.hidden), true, `the old vault stayed up after ${bad}`);
+    assert.equal(await p.$eval('#ball', (e) => e.value), '', `the last ball stayed in the box after ${bad}`);
+    assert.equal(await p.words('#status'), '', `the last status stayed up after ${bad}`);
+    assert.equal(await p.$eval('#seat-code', (e) => e.value), '', `the last seat code stayed up after ${bad}`);
   }
   problems.length = before;
   // A node that does not answer is not a vault that does not exist.

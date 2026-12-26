@@ -91,7 +91,9 @@ async function open(address) {
   $('vault').hidden = true;
   v = undefined;
   if (!isAddress(address)) throw new Error('That is not an address.');
-  $('seat-code').value = ''; // it was for the vault that was open before
+  // What was made or typed for the vault that was open before goes with it.
+  for (const id of ['seat-code', 'ball', 'amount', 'reason']) $(id).value = '';
+  say('');
   const mine = { address: getAddress(address) };
   v = mine;
   let token;

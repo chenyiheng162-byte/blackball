@@ -18,7 +18,7 @@
 <section class="play" aria-labelledby="title">
   <div class="story">
     <h1 id="title">Holders can secretly block what a creator takes out.</h1>
-    <p class="lead">Every trade of a meme token can pay a tax to its creator. Blackball holds that money. To take any out, the creator has to ask, and three black balls from holders block it.</p>
+    <p class="lead">Every trade of a meme token can pay a tax to its creator. Blackball holds that money. To take any out, the creator has to ask, and enough black balls from holders block it (three in this demo).</p>
     <div class="ask" id="ask">
       <p class="said" id="said">The creator wants <strong>3.8 of the 4.2 BNB</strong>.<br>Reason given: “Marketing. Trust me.”</p>
       <p id="situation">You hold seat 4. Two other holders have already objected, so your ball decides.</p>
@@ -26,6 +26,7 @@
         <button class="main" id="object">Drop a black ball</button>
         <button id="pass">Let it pass</button>
       </div>
+      <p class="fine" id="first-click">First click builds the contract and proofs in this tab (~10 s, a few MB).</p>
       <p class="status" id="status" role="status"></p>
     </div>
     <p class="fine">No wallet needed. This tab runs the real vault contract and makes real zero-knowledge proofs. The money, the clock and the other holders are simulated.</p>
@@ -54,7 +55,7 @@
 
 <section id="cheat">
   <h2>Try to break it</h2>
-  <p>Each button sends a dishonest transaction to the same contract, in this tab.</p>
+  <p>Each button sends a dishonest transaction to the same contract, in this tab. The first one builds its own copy of the ballot first, which takes a few seconds.</p>
   <ul class="tries">
     <li><button data-try="take">Creator takes the money before the ballot ends</button><output></output></li>
     <li><button data-try="twice">Holder drops the same ball twice</button><output></output></li>
@@ -79,11 +80,11 @@
   <p>Secrecy matters here because objecting is awkward. The creator runs the chat, and holders who speak up can be muted or called sellers. A public vote measures who dares.</p>
   <h3>Where it is weak</h3>
   <ul class="plain">
-    <li>You hide among the seats. With five seats taken and three balls dropped, a guess about you is right more often than not.</li>
+    <li>You hide among the seats. In our testnet rounds, five seats and three balls: a guess is right three times in five, and there is no relay yet.</li>
     <li>The creator can take seats too, through friends or other wallets. That cannot stop a block, because the number of balls is fixed. It does shrink the crowd you hide in, and only the creator knows by how much.</li>
     <li>Post your ball from another wallet, or have someone else post it, who pays the gas. Sent from the wallet that holds your seat, it names you.</li>
     <li>The node you connect to sees your IP address and the ball you send.</li>
-    <li>Whoever locks enough tokens for three seats can block every ask. That is the price of a veto. The seats needed can never cost more than 5% of the supply.</li>
+    <li>Whoever locks enough tokens for the seats a block needs — three seats in this demo — can block every ask. That is the price of a veto. The seats needed can never cost more than 5% of the supply.</li>
     <li>Blocked money waits in the vault. Nobody else gets it, so no holder gains by objecting. If holders block every ask, it stays there.</li>
     <li>If nobody objects, the creator is paid. Blackball does not judge the reason.</li>
     <li>On Flap, vaults must be upgradeable by Flap’s Guardian, and the Guardian may also ask on the creator’s behalf, so there you also trust Flap. The Four.meme template has no upgrade and no admin.</li>

@@ -72,10 +72,14 @@ $('launch').addEventListener('submit', async (e) => {
     const f = read();
     const me = wallet.address;
     const mine = (functionName, ...args) => node.readContract({ address: FLAP.dollar, abi: erc20, functionName, args });
+    // The tax is paid to the account that pressed Launch. Carrying on from another one would launch a token that pays the first.
+    const same = () => { if (wallet.address !== me) throw new Error('The account changed on the way, so nothing was launched. Press Launch again.'); };
     if (await mine('balanceOf', me) < POOL) await send('1 of 3, get test dollars', FLAP.dollar, erc20, 'mint', [me, POOL]);
+    same();
     if (await mine('allowance', me, FLAP.portal) < POOL) await send('2 of 3, let Flap use them', FLAP.dollar, erc20, 'approve', [FLAP.portal, POOL]);
     say('Looking for a token address that ends in 7777, as Flap requires. This takes a few seconds…');
     const salt = await mineSalt(toHex(crypto.getRandomValues(new Uint8Array(16))));
+    same();
     const receipt = await send('3 of 3, launch', FLAP.portal, [...portalAbi, ...factoryAbi.filter((x) => x.type === 'error')], 'launchTaxTokenV2', launchArgs({
       factory, name: f.name, symbol: f.symbol, meta: 'blackball-testnet', salt, buyTax: f.buyTax, sellTax: f.sellTax,
       terms: { payee: me, seat: f.seat, balls: f.balls, notice: f.notice, ballot: f.ballot },

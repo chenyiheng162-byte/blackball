@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Blackball: use a real vault</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="bar">
+  <a class="brand" href="./"><img src="icon.svg" alt="" width="26" height="26">Blackball</a>
+  <nav><a href="./">Try it without a wallet</a></nav>
+</header>
+<main>
+<section style="border:0;padding-top:8px">
+  <h1>Use a real vault</h1>
+  <p class="lead">BNB Chain testnet only. You need a browser wallet and a little test BNB.</p>
+  <form id="open" class="panel">
+    <label for="address" style="margin-top:0">Vault address</label>
+    <input id="address" spellcheck="false" autocomplete="off" placeholder="0x…">
+    <p class="fine" id="known" style="margin:8px 0 0"></p>
+    <div class="buttons" style="margin-top:12px"><button class="main">Open</button></div>
+  </form>
+  <p class="status error" id="error" role="alert"></p>
+
+  <div id="vault" hidden>
+    <div class="panel">
+      <h2 id="headline"></h2>
+      <dl id="facts"></dl>
+      <div class="buttons" style="margin-top:16px">
+        <button id="connect">Connect wallet</button>
+        <button id="pay" hidden>Pay the creator</button>
+      </div>
+      <p class="status" id="who"></p>
+    </div>
+
+    <div class="panel" id="seat">
+      <h2>Your seat</h2>
+      <p id="seat-text">Connect a wallet to take a seat.</p>
+      <div class="buttons"><button id="buy" hidden>Get test tokens for a seat</button><button id="sit" hidden>Lock tokens and take a seat</button><button id="leave" hidden>Leave and get the tokens back</button></div>
+      <details id="elsewhere" style="margin-top:14px">
+        <summary>Taking the seat from another page, such as a launchpad’s page for this vault?</summary>
+        <p>That page asks for a seat code, and needs one seat of tokens allowed first. The code is public once you sit down; the signature behind it stays on this device.</p>
+        <div class="buttons"><button id="code" type="button">Show my seat code</button><button id="allow" type="button">Allow one seat of tokens</button></div>
+        <label for="seat-code">Seat code (the <code>commitment</code> of <code>takeSeat</code>)</label>
+        <input id="seat-code" readonly spellcheck="false">
+      </details>
+    </div>
+
+    <div class="panel" id="objecting">
+      <h2>Object in secret</h2>
+      <p>1. With the wallet that holds your seat, make a ball. Your wallet signs a message, which becomes your secret. Nothing is sent.</p>
+      <div class="buttons"><button id="make" disabled>Make a black ball</button></div>
+      <label for="ball">2. Post the ball from any other wallet, or give this text to someone who will</label>
+      <textarea id="ball" spellcheck="false" placeholder="A ball appears here, or paste one you were given"></textarea>
+      <div class="buttons" style="margin-top:10px"><button class="main" id="post" disabled>Post this ball</button><button id="copy" type="button">Copy</button><button id="link" type="button">Copy as a link</button></div>
+      <p class="fine" style="margin-top:10px">The text shows that a seat objects, and not which seat.</p>
+    </div>
+
+    <form class="panel" id="asking" hidden>
+      <h2>Ask for money</h2>
+      <label for="amount">Amount</label><input id="amount" inputmode="decimal" autocomplete="off">
+      <label for="reason">What it is for</label><input id="reason" maxlength="200" autocomplete="off">
+      <div class="buttons" style="margin-top:12px"><button class="main">Ask</button></div>
+    </form>
+    <p class="status" id="status" role="status"></p>
+  </div>
+</section>
+</main>
+<footer><p>Not audited. Test money only. This page reads the chain through a public node, which sees your IP address.</p></footer>
+<script type="module" src="live.js"></script>
+</body>
+</html>

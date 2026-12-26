@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Blackball: launch a token on Flap</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="bar">
+  <a class="brand" href="./"><img src="icon.svg" alt="" width="26" height="26">Blackball</a>
+  <nav><a href="live.html">Use a real vault</a><a href="./">Try it without a wallet</a></nav>
+</header>
+<main>
+<section style="border:0;padding-top:8px">
+  <h1>Launch a token whose tax you have to ask for</h1>
+  <p class="lead">This launches on Flap, on BNB Chain testnet. From the first trade, your tax goes to a Blackball vault. You need a browser wallet and a little test BNB. The page mints the 3,500 test dollars for the pool.</p>
+  <form id="launch" class="panel">
+    <div class="grid">
+      <div><label for="name">Token name</label><input id="name" maxlength="32" value="Trust Me Token" autocomplete="off"></div>
+      <div><label for="symbol">Ticker</label><input id="symbol" maxlength="10" value="TRUST" autocomplete="off"></div>
+      <div><label for="buy">Tax on buys, %</label><input id="buy" inputmode="decimal" value="3"></div>
+      <div><label for="sell">Tax on sells, %</label><input id="sell" inputmode="decimal" value="5"></div>
+      <div><label for="seat">Tokens locked for one seat</label><input id="seat" inputmode="numeric" value="1000"></div>
+      <div><label for="balls">Black balls that block an ask</label><input id="balls" inputmode="numeric" value="3"></div>
+      <div><label for="notice">Hours of notice before voting</label><input id="notice" inputmode="decimal" value="24"></div>
+      <div><label for="ballot">Hours of voting</label><input id="ballot" inputmode="decimal" value="48"></div>
+    </div>
+    <p class="guess" id="summary" style="margin-top:18px"></p>
+    <div class="buttons"><button id="connect" type="button">Connect wallet</button><button class="main" id="go" disabled>Launch on Flap</button></div>
+    <p class="status" id="status" role="status"></p>
+  </form>
+  <div class="panel" id="done" hidden>
+    <h2>Launched</h2>
+    <dl id="facts"></dl>
+    <div class="buttons" style="margin-top:16px"><a class="button" id="vault">Open the vault</a></div>
+  </div>
+</section>
+</main>
+<footer><p>Not audited. Test money only. The terms cannot be changed after the launch. On Flap, its Guardian can upgrade vaults. This page reads the chain through a public node, which sees your IP address.</p></footer>
+<script type="module" src="launch.js"></script>
+</body>
+</html>

@@ -3,7 +3,7 @@ import { bscTestnet } from 'viem/chains';
 import { vault as vaultAbi } from 'virtual:abi';
 import { erc20, FLAP } from '../src/flap.mjs';
 import { groupOf, makeBall, pathOf, seatIdentity } from '../src/table.mjs';
-import { connect, node, query, send as sendTx, wallet } from './chain.mjs';
+import { connect, node, query, send as sendTx, unreachable, wallet } from './chain.mjs';
 
 const $ = (id) => document.getElementById(id);
 /** A Flap token that trades against the test dollar can be bought here: anyone may mint that dollar. */
@@ -25,6 +25,7 @@ let me; // connected address
 const read = (functionName, args = []) => node.readContract({ address: v.address, abi: vaultAbi, functionName, args });
 const text = (e) => {
   if (e.code === 4001 || e.cause?.code === 4001) return 'You declined it in the wallet.';
+  if (unreachable(e)) return 'Could not reach the node. Check your connection and try again.';
   const name = e.walk?.((x) => x.data?.errorName)?.data?.errorName;
   const known = {
     AlreadyDropped: 'This seat has already dropped a ball on this ask.', WrongStage: 'This is not possible at this stage. Reload to see where the ask stands.',
@@ -37,21 +38,36 @@ const text = (e) => {
 const say = (s) => { $('status').textContent = s; };
 const when = (t) => new Date(Number(t) * 1000).toLocaleString();
 
+let updated; // when the numbers on screen were read
+let missed = 0; // refreshes in a row that no node answered
+
 async function refresh() {
   const shown = v;
   if (!shown?.token) return; // nothing is open, or it is still being opened
-  // Every read goes to the vault this refresh began with, even if another is opened on the way.
-  const read = (functionName, args = []) => node.readContract({ address: shown.address, abi: vaultAbi, functionName, args });
-  const [stage, pot, terms, askCount, seats, now] = await Promise.all([
-    read('stage'), read('pot'), read('terms'), read('askCount'), read('seatsTaken'), node.getBlock(),
-  ]);
-  const ask = askCount ? await read('getAsk', [askCount]) : undefined;
-  const size = await read('tableSize');
-  const table = [];
-  for (let i = 0n; i < size; i += 200n) table.push(...await read('table', [i, i + 200n]));
-  const balance = me ? await node.readContract({ address: shown.token.address, abi: erc20, functionName: 'balanceOf', args: [me] }) : 0n;
-  // Another vault was opened while this one was being read: its numbers must not be written into that one.
+  // Every read is of the vault that was open when this refresh began, so a vault
+  // opened meanwhile cannot have the last one's numbers written into it.
+  const here = (functionName, args = []) => node.readContract({ address: shown.address, abi: vaultAbi, functionName, args });
+  let stage, pot, terms, askCount, seats, now, ask, size, table, balance;
+  try {
+    [stage, pot, terms, askCount, seats, now] = await Promise.all([
+      here('stage'), here('pot'), here('terms'), here('askCount'), here('seatsTaken'), node.getBlock(),
+    ]);
+    ask = askCount ? await here('getAsk', [askCount]) : undefined;
+    size = await here('tableSize');
+    table = [];
+    for (let i = 0n; i < size; i += 200n) table.push(...await here('table', [i, i + 200n]));
+    balance = me ? await node.readContract({ address: shown.token.address, abi: erc20, functionName: 'balanceOf', args: [me] }) : 0n;
+  } catch (e) {
+    // The old numbers stay up, but after the node has missed twice they say so.
+    if (v === shown && updated && ++missed >= 2) {
+      $('freshness').textContent = `Last updated ${updated.toLocaleTimeString()} — the node is not answering, so these numbers may be out of date.`;
+    }
+    throw e;
+  }
   if (v !== shown) return;
+  missed = 0;
+  updated = new Date();
+  $('freshness').textContent = `Last updated ${updated.toLocaleTimeString()}.`;
   Object.assign(v, { stage, pot, terms, askCount, ask, size, table, balance, now: now.timestamp });
   const money = (x) => `${amountText(x, v.asset.decimals)} ${v.asset.symbol}`;
   $('headline').textContent = STAGE[stage];
@@ -85,35 +101,40 @@ async function refresh() {
   $('asking').hidden = !(me && me.toLowerCase() === terms.payee.toLowerCase() && [0, 4, 5].includes(stage));
 }
 
+let opening = 0; // which attempt to open a vault is the latest
+
 async function open(address) {
+  const attempt = ++opening;
   $('error').textContent = '';
   // The last vault goes off the screen first: after a bad address it must not look like the answer.
   $('vault').hidden = true;
   v = undefined;
+  updated = undefined;
+  missed = 0;
+  $('freshness').textContent = '';
   if (!isAddress(address)) throw new Error('That is not an address.');
-  // What was made or typed for the vault that was open before goes with it.
-  for (const id of ['seat-code', 'ball', 'amount', 'reason']) $(id).value = '';
-  say('');
-  const mine = { address: getAddress(address) };
-  v = mine;
-  let token;
-  let asset;
+  $('seat-code').value = ''; // it was for the vault that was open before
+  const next = { address: getAddress(address) };
+  v = next;
+  const here = (functionName) => node.readContract({ address: next.address, abi: vaultAbi, functionName });
   try {
-    [token, asset] = await Promise.all([read('seatToken'), read('asset')]);
-  } catch {
-    if (v !== mine) return; // another address was entered meanwhile; its answer is the one to show
-    v = undefined;
+    const [token, asset] = await Promise.all([here('seatToken'), here('asset')]);
+    const about = async (a) => (a === zeroAddress ? { symbol: 'tBNB', decimals: 18 } : {
+      address: a, symbol: await node.readContract({ address: a, abi: erc20, functionName: 'symbol' }),
+      decimals: await node.readContract({ address: a, abi: erc20, functionName: 'decimals' }),
+    });
+    [next.token, next.asset] = await Promise.all([about(token), about(asset)]);
+    if (attempt !== opening) return; // a newer address was opened meanwhile
+    await refresh();
+  } catch (e) {
+    if (attempt !== opening) return;
+    if (v === next) v = undefined;
+    // No answer from a node is not the same as an answer of "no vault here".
+    if (unreachable(e)) throw new Error('Could not reach the node. Check your connection and press Open again.');
     throw new Error('There is no Blackball vault at that address on BNB Chain testnet.');
   }
-  const about = async (a) => (a === zeroAddress ? { symbol: 'tBNB', decimals: 18 } : {
-    address: a, symbol: await node.readContract({ address: a, abi: erc20, functionName: 'symbol' }),
-    decimals: await node.readContract({ address: a, abi: erc20, functionName: 'decimals' }),
-  });
-  const [seatToken, payToken] = await Promise.all([about(token), about(asset)]);
-  if (v !== mine) return;
-  Object.assign(mine, { token: seatToken, asset: payToken });
-  await refresh();
-  if (v === mine) $('vault').hidden = false;
+  if (attempt !== opening) return;
+  $('vault').hidden = false;
 }
 
 async function send(what, ...call) {
@@ -255,4 +276,14 @@ if (first) {
     $('objecting').scrollIntoView();
   }
 }
-setInterval(() => { if (v && !document.hidden && !$('vault').hidden) refresh().catch(() => {}); }, 15_000);
+// Read the vault again every 15 s, sooner after a miss so the page can say the node is not answering.
+let wait = 15_000;
+(function again() {
+  setTimeout(async () => {
+    wait = 15_000;
+    if (v && !document.hidden && !$('vault').hidden) {
+      try { await refresh(); } catch { wait = 5_000; }
+    }
+    again();
+  }, wait);
+})();

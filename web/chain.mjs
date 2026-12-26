@@ -1,15 +1,40 @@
 // The wallet and the node, for the pages that use the real chain.
-import { createPublicClient, createWalletClient, custom, getAddress, http } from 'viem';
+import { createPublicClient, createWalletClient, custom, fallback, getAddress, http } from 'viem';
 import { bscTestnet } from 'viem/chains';
 
 export const query = new URLSearchParams(location.search);
 // Another node may be named only when it is on this computer: that is how the tests run these pages.
+// A page must not take a node address from a link: whoever wrote the link could point it at a node
+// that lies about the chain, and the page would show a vault that is not there.
 const wanted = query.get('rpc');
 export const local = wanted && /^http:\/\/127\.0\.0\.1:\d+\/?$/.test(wanted) ? wanted : undefined;
+/** Public nodes for BNB Chain testnet, tried in this order when one does not answer. */
+export const NODES = [
+  'https://bsc-testnet-rpc.publicnode.com',
+  'https://data-seed-prebsc-1-s1.bnbchain.org:8545',
+  'https://data-seed-prebsc-2-s1.bnbchain.org:8545',
+];
 export const node = createPublicClient({
-  chain: bscTestnet, transport: http(local ?? 'https://bsc-testnet-rpc.publicnode.com', { timeout: 60_000 }), batch: { multicall: false },
+  chain: bscTestnet,
+  // Each public node gets 15 s before the next is tried; a refusal from the contract is not retried elsewhere.
+  transport: local ? http(local, { timeout: 60_000 }) : fallback(NODES.map((url) => http(url, { timeout: 15_000 })), { retryCount: 0 }),
+  batch: { multicall: false },
 });
 export const wallet = { address: undefined, client: undefined };
+
+/**
+ * Whether an error means no node answered, as opposed to the chain answering "no".
+ * A contract that reverts, or an address with no contract, is an answer; a failed
+ * request, a timeout, or a node returning its own error is not.
+ */
+export function unreachable(error) {
+  const chain = [];
+  for (let e = error; e; e = e.cause) chain.push(e);
+  if (chain.some((e) => ['ContractFunctionRevertedError', 'ContractFunctionZeroDataError'].includes(e.name)
+    || e.data?.errorName || /execution reverted/i.test(e.message ?? ''))) return false;
+  return chain.some((e) => ['HttpRequestError', 'TimeoutError', 'WebSocketRequestError', 'SocketClosedError', 'RpcRequestError'].includes(e.name)
+    || /failed to fetch|fetch failed|networkerror|load failed/i.test(e.message ?? ''));
+}
 
 /** Put the wallet on BNB Chain testnet. Many wallets, MetaMask among them, have to be told about it first. */
 async function onTestnet() {
@@ -23,7 +48,7 @@ async function onTestnet() {
     if (e.code === 4001) throw e; // declined
     await ask('wallet_addEthereumChain', [{
       chainId, chainName: bscTestnet.name, nativeCurrency: bscTestnet.nativeCurrency,
-      rpcUrls: ['https://bsc-testnet-rpc.publicnode.com'], blockExplorerUrls: [bscTestnet.blockExplorers.default.url],
+      rpcUrls: NODES, blockExplorerUrls: [bscTestnet.blockExplorers.default.url],
     }]);
     // Adding a chain usually moves the wallet to it, but it need not.
     if (!await there()) await ask('wallet_switchEthereumChain', [{ chainId }]);

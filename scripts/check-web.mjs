@@ -299,7 +299,21 @@ async function live() {
     assert.equal(await p.$eval('#vault', (e) => e.hidden), true, `the old vault stayed up after ${bad}`);
   }
   problems.length = before;
+  // A node that does not answer is not a vault that does not exist.
+  const refused = problems.length;
+  await p.goto(`${base}live.html?vault=${vault}&rpc=${encodeURIComponent('http://127.0.0.1:1')}`);
+  await p.waitForFunction(() => /Could not reach the node.*press Open again/.test(document.querySelector('#error').textContent));
+  assert.ok(await p.$eval('#vault', (e) => e.hidden), 'no vault is shown when no node answered');
+  // Numbers that stop being refreshed say when they were read, and that the node is not answering.
+  problems.length = refused;
+  await p.goto(`${base}live.html?vault=${vault}&rpc=${encodeURIComponent(url)}`);
+  await p.waitForSelector('#vault:not([hidden])');
+  assert.match(await p.words('#freshness'), /Last updated/);
+  const silent = problems.length; // the browser logs each refused connection, as it should
   rpc.close();
+  await p.waitForFunction(() => /Last updated.*node is not answering/.test(document.querySelector('#freshness').textContent), { timeout: 45_000 });
+  problems.length = silent;
+  console.log('live: a silent node is not called a missing vault, and stale numbers say so');
 }
 
 /** The launch page against Flap's real Portal, on a local fork of BSC testnet. */

@@ -172,8 +172,13 @@ async function live() {
   await p.waitForSelector('#vault:not([hidden])');
   await p.click('#connect');
   await p.waitForSelector('#sit:not([hidden])');
-  await p.click('#sit');
+  // Pressed twice in a hurry: one allowance and one seat are sent, not two of each.
+  const sent = () => c.pub.getTransactionCount({ address: h1.account.address });
+  const sentBefore = await sent();
+  await p.$eval('#sit', (b) => { b.click(); b.click(); });
   await until('Take a seat: done');
+  await new Promise((r) => setTimeout(r, 1000));
+  assert.equal(await sent() - sentBefore, 2, 'a double press sent a transaction twice');
   assert.equal(await v.read.seatsTaken(), 1);
 
   // A second holder sits down from another page: this one only gives the seat code and the allowance.
@@ -306,6 +311,8 @@ async function launch() {
       await set(id, good);
     }
     await p.click('#go');
+    await set('#seat', '1000');
+    assert.ok(await p.$('#go[disabled]'), 'typing during a launch must not allow a second one');
     await p.waitForFunction(() => !document.querySelector('#done').hidden || !document.querySelector('#go').disabled)
       .then(async () => assert.ok(await p.$('#done:not([hidden])'), `launch stopped: ${await p.words('#status')}`));
     await p.shot('launched');

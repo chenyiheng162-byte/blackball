@@ -9,6 +9,7 @@ const send = (...args) => sendTx(say, ...args);
 const known = await fetch('deployments.json').then((r) => r.json()).catch(() => ({}));
 const factory = (local && query.get('factory')) || known.flapFactory;
 
+let launching = false;
 /** What the form says, or an Error that explains what is wrong with it. */
 function read() {
   const n = (id, name, least, most) => {
@@ -38,7 +39,8 @@ function refresh() {
     $('summary').textContent = `What holders will see: ${f.balls === 1 ? 'one seat' : `${f.balls} seats`} can block an ask, by locking ${Number(formatEther(locked)).toLocaleString('en')} tokens, ${Number(locked * 100_000n / SUPPLY) / 1000}% of the supply. You wait ${hours.toLocaleString('en', { maximumFractionDigits: 1 })} hours from asking to being paid.`;
     ok = true;
   } catch (e) { $('summary').textContent = e.message; }
-  $('go').disabled = !(ok && wallet.address && factory);
+  // Typing during a launch must not offer a second one.
+  $('go').disabled = launching || !(ok && wallet.address && factory);
 }
 $('launch').addEventListener('input', refresh);
 refresh();
@@ -61,6 +63,7 @@ $('connect').onclick = () => connect(() => {
 $('launch').addEventListener('submit', async (e) => {
   e.preventDefault();
   if ($('go').disabled) return;
+  launching = true;
   $('go').disabled = true;
   $('done').hidden = true; // the last launch must not sit beside an error about this one
   try {
@@ -86,5 +89,6 @@ $('launch').addEventListener('submit', async (e) => {
     $('done').hidden = false;
     $('done').scrollIntoView({ block: 'nearest' });
   } catch (err) { explain(err); }
+  launching = false;
   refresh();
 });

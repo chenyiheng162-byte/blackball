@@ -39,6 +39,9 @@ const when = (t) => new Date(Number(t) * 1000).toLocaleString();
 
 async function refresh() {
   const shown = v;
+  if (!shown?.token) return; // nothing is open, or it is still being opened
+  // Every read goes to the vault this refresh began with, even if another is opened on the way.
+  const read = (functionName, args = []) => node.readContract({ address: shown.address, abi: vaultAbi, functionName, args });
   const [stage, pot, terms, askCount, seats, now] = await Promise.all([
     read('stage'), read('pot'), read('terms'), read('askCount'), read('seatsTaken'), node.getBlock(),
   ]);
@@ -46,7 +49,7 @@ async function refresh() {
   const size = await read('tableSize');
   const table = [];
   for (let i = 0n; i < size; i += 200n) table.push(...await read('table', [i, i + 200n]));
-  const balance = me ? await node.readContract({ address: v.token.address, abi: erc20, functionName: 'balanceOf', args: [me] }) : 0n;
+  const balance = me ? await node.readContract({ address: shown.token.address, abi: erc20, functionName: 'balanceOf', args: [me] }) : 0n;
   // Another vault was opened while this one was being read: its numbers must not be written into that one.
   if (v !== shown) return;
   Object.assign(v, { stage, pot, terms, askCount, ask, size, table, balance, now: now.timestamp });
@@ -89,12 +92,14 @@ async function open(address) {
   v = undefined;
   if (!isAddress(address)) throw new Error('That is not an address.');
   $('seat-code').value = ''; // it was for the vault that was open before
-  v = { address: getAddress(address) };
+  const mine = { address: getAddress(address) };
+  v = mine;
   let token;
   let asset;
   try {
     [token, asset] = await Promise.all([read('seatToken'), read('asset')]);
   } catch {
+    if (v !== mine) return; // another address was entered meanwhile; its answer is the one to show
     v = undefined;
     throw new Error('There is no Blackball vault at that address on BNB Chain testnet.');
   }
@@ -102,9 +107,11 @@ async function open(address) {
     address: a, symbol: await node.readContract({ address: a, abi: erc20, functionName: 'symbol' }),
     decimals: await node.readContract({ address: a, abi: erc20, functionName: 'decimals' }),
   });
-  [v.token, v.asset] = await Promise.all([about(token), about(asset)]);
+  const [seatToken, payToken] = await Promise.all([about(token), about(asset)]);
+  if (v !== mine) return;
+  Object.assign(mine, { token: seatToken, asset: payToken });
   await refresh();
-  $('vault').hidden = false;
+  if (v === mine) $('vault').hidden = false;
 }
 
 async function send(what, ...call) {

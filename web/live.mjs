@@ -121,16 +121,21 @@ async function send(what, ...call) {
   await refresh();
   say(`${what}: done.`);
 }
+/** Presses still being carried out. A second one would sign or send the same thing again. */
+const running = new Set();
 const act = (id, f) => {
   const target = $(id);
   const event = target.tagName === 'FORM' ? 'submit' : 'click';
   target.addEventListener(event, async (e) => {
     e.preventDefault();
+    // Opening is safe to repeat, and the last address entered has to win.
+    if (running.has(id)) return;
+    if (id !== 'open') running.add(id);
     try { await f(); } catch (err) {
       console.error(err);
       if (v && !$('vault').hidden) say(text(err));
       else $('error').textContent = text(err);
-    }
+    } finally { running.delete(id); }
   });
 };
 

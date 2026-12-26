@@ -21,6 +21,8 @@ const STAGE = ['Nobody has asked for anything', 'An ask is waiting for its ballo
 const zk = { wasm: new URL('zk/semaphore-20.wasm', document.baseURI).href, zkey: new URL('zk/semaphore-20.zkey', document.baseURI).href };
 
 let v; // what the open vault looks like
+let staleSaid = ''; // the stale ball already pointed out, so the status line is not overwritten every refresh
+let given = new URLSearchParams(location.hash.slice(1)).get('ball'); // a ball that arrived in the link, if any
 let me; // connected address
 const read = (functionName, args = []) => node.readContract({ address: v.address, abi: vaultAbi, functionName, args });
 const text = (e) => {
@@ -111,9 +113,15 @@ async function open(address) {
   v = undefined;
   updated = undefined;
   missed = 0;
+  staleSaid = '';
   $('freshness').textContent = '';
+  // The ball, the status line and the ask form were the last vault's too.
+  $('ball').value = '';
+  $('seat-code').value = '';
+  $('amount').value = '';
+  $('reason').value = '';
+  say('');
   if (!isAddress(address)) throw new Error('That is not an address.');
-  $('seat-code').value = ''; // it was for the vault that was open before
   const next = { address: getAddress(address) };
   v = next;
   const here = (functionName) => node.readContract({ address: next.address, abi: vaultAbi, functionName });
@@ -144,6 +152,43 @@ async function send(what, ...call) {
 }
 /** Presses still being carried out. A second one would sign or send the same thing again. */
 const running = new Set();
+/** A ball as text, checked for shape only: which vault and ask it belongs to is checked against the open one. */
+function parseBall(raw) {
+  const text = String(raw ?? '').trim();
+  if (!text) throw new Error('There is no ball in the box.');
+  let b;
+  try { b = JSON.parse(text); } catch { throw new Error('That is not a black ball. Paste the whole text you were given.'); }
+  const decimal = (x) => typeof x === 'string' && /^\d+$/.test(x) && BigInt(x) < 2n ** 256n;
+  const ask = typeof b?.ask === 'number' && Number.isInteger(b.ask) ? String(b.ask) : b?.ask;
+  if (!b || typeof b !== 'object' || !isAddress(b.vault ?? '') || !/^[1-9]\d*$/.test(ask ?? '')
+    || !decimal(b.nullifier) || !Array.isArray(b.proof) || b.proof.length !== 8 || !b.proof.every(decimal)) {
+    throw new Error('That is not a black ball. Paste the whole text you were given.');
+  }
+  return { vault: getAddress(b.vault), ask, nullifier: b.nullifier, proof: b.proof };
+}
+function ballForThisVault(b) {
+  if (b.vault.toLowerCase() !== v.address.toLowerCase() || b.ask !== String(v.askCount)) {
+    throw new Error('This ball is for another vault or ask.');
+  }
+}
+/** After a refresh, say once if the ball in the box can no longer be posted here. */
+function markStaleBall() {
+  if (!v || $('vault').hidden) return;
+  const raw = $('ball').value.trim();
+  if (!raw) return;
+  let b;
+  try { b = parseBall(raw); } catch { return; } // half-pasted text is not pointed out
+  const key = `${raw}|${v.askCount}|${v.stage}`;
+  if (key === staleSaid) return;
+  if (b.vault.toLowerCase() !== v.address.toLowerCase()) say('The ball in the box is for another vault. It cannot be posted here.');
+  else if (b.ask !== String(v.askCount)) say(`The ball in the box is for ask ${b.ask}; this vault is on ask ${v.askCount}. That ball has expired.`);
+  else if (v.stage !== 2) say(v.stage < 2
+    ? 'Voting is not open on this vault yet, so the ball in the box cannot be posted.'
+    : 'The ballot for this ask is no longer open, so the ball in the box cannot be posted.');
+  else return;
+  staleSaid = key;
+}
+
 const act = (id, f) => {
   const target = $(id);
   const event = target.tagName === 'FORM' ? 'submit' : 'click';
@@ -160,7 +205,7 @@ const act = (id, f) => {
   });
 };
 
-act('open', () => open($('address').value.trim()));
+act('open', async () => { await open($('address').value.trim()); offerGiven(); });
 act('connect', async () => {
   await connect(async () => {
     me = wallet.address;
@@ -239,25 +284,38 @@ act('make', async () => {
   const size = v.ask.frozen ? v.ask.size : v.table.length;
   const ball = await makeBall(id, groupOf(v.table.slice(0, size)), await read('scope', [v.askCount]), zk);
   $('ball').value = JSON.stringify({ vault: v.address, ask: String(v.askCount), nullifier: String(ball.nullifier), proof: ball.proof.map(String) });
+  staleSaid = '';
   say('The ball is ready. Switch your wallet to another account before you post it.');
 });
-act('copy', async () => { await navigator.clipboard.writeText($('ball').value); say('Copied.'); });
+act('copy', async () => {
+  ballForThisVault(parseBall($('ball').value));
+  await navigator.clipboard.writeText($('ball').value.trim());
+  say('Copied.');
+});
 /** The ball travels after the #, a part of the address that browsers do not send to the site. */
 act('link', async () => {
-  if (!$('ball').value) throw new Error('There is no ball in the box.');
+  ballForThisVault(parseBall($('ball').value));
   const to = new URL(location.href);
   to.search = new URLSearchParams({ vault: v.address, ...(query.get('rpc') && { rpc: query.get('rpc') }) });
-  to.hash = new URLSearchParams({ ball: $('ball').value });
+  to.hash = new URLSearchParams({ ball: $('ball').value.trim() });
   await navigator.clipboard.writeText(to.href);
   say('Link copied. Whoever opens it can post the ball from their own wallet, and learns that it came from you.');
 });
 act('post', async () => {
-  let b;
-  try { b = JSON.parse($('ball').value); } catch { throw new Error('There is no ball in the box.'); }
-  if (b?.vault?.toLowerCase() !== v.address.toLowerCase() || b.ask !== String(v.askCount)) throw new Error('This ball is for another vault or ask.');
+  const b = parseBall($('ball').value);
+  const same = pinned();
+  // Read the vault again first, then check the ball against where the ask stands now:
+  // it may have moved on since this page last looked.
   await refresh();
+  same();
+  ballForThisVault(b);
+  if (v.stage !== 2) throw new Error(v.stage < 2
+    ? 'Voting is not open on this vault yet, so this ball cannot be posted.'
+    : 'The ballot for this ask is no longer open, so this ball cannot be posted.');
   if (v.mine >= 0 && !window.confirm(`This wallet holds seat ${v.mine + 1}. If it posts the ball, everyone will assume that the ball is yours. Post it anyway?`)) return say('Not posted. Switch to another account.');
   await send('Post the ball', v.address, vaultAbi, 'blackball', [BigInt(b.nullifier), b.proof.map(BigInt)]);
+  $('ball').value = ''; // a posted ball is spent; leaving it in the box invites posting it again
+  staleSaid = '';
 });
 act('asking', () => send('Ask', v.address, vaultAbi, 'ask', [parseUnits($('amount').value.trim(), v.asset.decimals), $('reason').value.trim()]));
 act('pay', () => send('Pay', v.address, vaultAbi, 'pay'));
@@ -265,16 +323,31 @@ act('pay', () => send('Pay', v.address, vaultAbi, 'pay'));
 const known = await fetch('deployments.json').then((r) => r.json()).catch(() => ({}));
 const links = Object.entries(known.vaults ?? {}).map(([name, address]) => Object.assign(document.createElement('a'), { href: `?vault=${address}`, textContent: name }));
 $('known').replaceChildren(...(links.length ? ['Known vaults: ', ...links.flatMap((a, i) => (i ? [', ', a] : [a]))] : []));
+/** A ball that arrived in the link: only invite a post if it is for this vault and the ask now open. */
+function offerGiven() {
+  if (!given || !v) return;
+  const raw = given;
+  given = null; // offered once; if the first open failed, pressing Open again still offers it
+  let b;
+  try { b = parseBall(raw); } catch {
+    say('This link carries something that is not a black ball, so there is nothing to post.');
+    return $('objecting').scrollIntoView();
+  }
+  if (b.vault.toLowerCase() !== v.address.toLowerCase()) {
+    say('This link carries a black ball for another vault, so it cannot be posted here.');
+  } else if (b.ask !== String(v.askCount)) {
+    say(`This link carries a black ball for ask ${b.ask}, but this vault is on ask ${v.askCount}. That ball has expired.`);
+  } else {
+    $('ball').value = raw;
+    say(v.stage === 2 ? 'Someone gave you a black ball to post. Connect a wallet, then press “Post this ball”. You pay the gas.' : 'This link carries a black ball for this ask, but no ballot is open on this vault now.');
+  }
+  $('objecting').scrollIntoView();
+}
 const first = query.get('vault') ?? Object.values(known.vaults ?? {})[0];
 if (first) {
   $('address').value = first;
   await open(first).catch((e) => { $('error').textContent = text(e); });
-  const given = new URLSearchParams(location.hash.slice(1)).get('ball');
-  if (given && v) {
-    $('ball').value = given;
-    say(v.stage === 2 ? 'Someone gave you a black ball to post. Connect a wallet, then press “Post this ball”. You pay the gas.' : 'This link carries a black ball, but no ballot is open on this vault now.');
-    $('objecting').scrollIntoView();
-  }
+  offerGiven();
 }
 // Read the vault again every 15 s, sooner after a miss so the page can say the node is not answering.
 let wait = 15_000;
@@ -282,7 +355,7 @@ let wait = 15_000;
   setTimeout(async () => {
     wait = 15_000;
     if (v && !document.hidden && !$('vault').hidden) {
-      try { await refresh(); } catch { wait = 5_000; }
+      try { await refresh(); markStaleBall(); } catch { wait = 5_000; }
     }
     again();
   }, wait);

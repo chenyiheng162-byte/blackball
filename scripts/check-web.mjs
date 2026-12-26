@@ -165,12 +165,14 @@ async function launchSwitched() {
 /** The local chain over HTTP, like a public node. */
 async function serve(c) {
   const fail = new Set(); // methods the node refuses to answer
+  const hold = new Map(); // methods the node answers only once the given promise settles
   const rpc = createServer(async (req, res) => {
     const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
     if (req.method === 'OPTIONS') return res.writeHead(204, cors).end();
     let body = '';
     for await (const x of req) body += x;
     const one = async ({ id, method, params }) => {
+      await hold.get(method);
       if (fail.has(method)) return { jsonrpc: '2.0', id, error: { code: -32000, message: 'the node is down' } };
       try { return { jsonrpc: '2.0', id, result: await c.rpc(method, ...(params ?? [])) }; } catch (e) {
         return { jsonrpc: '2.0', id, error: { code: e.code ?? -32000, message: e.message, data: e.data?.data ?? e.data } };
@@ -180,7 +182,7 @@ async function serve(c) {
     res.writeHead(200, { ...cors, 'content-type': 'application/json' }).end(JSON.stringify(Array.isArray(q) ? await Promise.all(q.map(one)) : await one(q)));
   });
   await new Promise((r) => rpc.listen(0, '127.0.0.1', r));
-  return { rpc, fail, url: `http://127.0.0.1:${rpc.address().port}` };
+  return { rpc, fail, hold, url: `http://127.0.0.1:${rpc.address().port}` };
 }
 /** A wallet extension that signs whatever it is asked to. `fresh`: it sits on another chain and, like MetaMask,
  *  has never heard of BNB Chain testnet until a page adds it. */
@@ -209,8 +211,9 @@ const inject = (p, url, account, fresh = false) => p.evaluateOnNewDocument((node
 
 async function live() {
   const { chain } = await import('../test/chain.mjs');
+  const { groupOf, pathOf } = await import('../src/table.mjs');
   const c = await chain();
-  const { url, rpc, fail } = await serve(c);
+  const { url, rpc, fail, hold } = await serve(c);
   const [, creator, poster, h1, h2] = c.wallets;
   const token = await c.deploy('mocks/PlayToken');
   const wbnb = await c.deploy('mocks/PlayToken');
@@ -238,6 +241,9 @@ async function live() {
   await p.click('#connect');
   await p.waitForSelector('#sit:not([hidden])');
   // Pressed twice in a hurry: one allowance and one seat are sent, not two of each.
+  const table = async () => v.read.table([0n, await v.read.tableSize()]);
+  const seatOf = async (w) => (await table()).findIndex((s) => s.holder.toLowerCase() === w.account.address.toLowerCase());
+  const pathOfSeat = async (i) => pathOf(groupOf(await table()), i);
   const sent = () => c.pub.getTransactionCount({ address: h1.account.address });
   const sentBefore = await sent();
   await p.$eval('#sit', (b) => { b.click(); b.click(); });
@@ -406,6 +412,52 @@ async function live() {
   problems.length = refusedPost;
   await p.waitForFunction(() => /ball in the box cannot be posted/.test(document.querySelector('#status').textContent), { timeout: 30_000 });
   console.log('live: copy and link check the ball, posting rechecks the ask, and a stale ball is pointed out');
+
+  // A transaction that went through stays "done" when the node then fails to answer the page's next read.
+  await c.sent(v.write.pay());
+  await be(creator);
+  await p.waitForSelector('#asking:not([hidden])');
+  await p.$eval('#amount', (e) => { e.value = '0.1'; });
+  const unread = problems.length;
+  fail.add('eth_getBlockByNumber');
+  await p.click('#asking button');
+  await until('Ask: done. The page could not read the vault again');
+  fail.clear();
+  assert.equal(await v.read.askCount(), 4n);
+  problems.length = unread;
+
+  // The ask moves on while the wallet is still signing: no ball is made for the one that was pressed for.
+  await c.wait(601);
+  await be(h1);
+  await p.waitForSelector('#make:not([disabled])');
+  await p.$eval('#ball', (e) => { e.value = ''; });
+  let release;
+  hold.set('personal_sign', new Promise((r) => { release = r; }));
+  const moved = problems.length;
+  await p.click('#make');
+  await until('Sign the message');
+  await c.wait(601);
+  await c.sent(v.write.pay());
+  await c.sent(v.write.ask([eth('0.1'), 'again'], { account: creator.account }));
+  await be(h1); // the page reads the vault again
+  release();
+  hold.clear();
+  await until('changed on the way, so no ball was made');
+  assert.equal(await p.$eval('#ball', (e) => e.value), '', 'a ball was made for an ask that had moved on');
+  problems.length = moved;
+
+  // A seat taken from elsewhere while the button was still showing is not taken twice.
+  await c.sent(v.write.leaveSeat([BigInt(await seatOf(h1)), await pathOfSeat(await seatOf(h1))], { account: h1.account }));
+  await be(h1);
+  await p.waitForSelector('#sit:not([hidden])');
+  await c.sent(token.write.transfer([h1.account.address, eth('1000')]));
+  await c.sent(token.write.approve([vault, eth('2000')], { account: h1.account }));
+  await c.sent(v.write.takeSeat([123n], { account: h1.account }));
+  const seats = await v.read.seatsTaken();
+  await p.click('#sit');
+  await until('already holds seat');
+  assert.equal(await v.read.seatsTaken(), seats, 'a second seat was locked');
+  console.log('live: an unread result stays done, a moved ask makes no ball, and a seat is not taken twice');
   await p.goto(`${base}live.html?vault=${token.address}&rpc=${encodeURIComponent(url)}`);
   await p.waitForFunction(() => /no Blackball vault/.test(document.querySelector('#error').textContent));
   // A vault on screen goes away when the next address turns out not to be one.

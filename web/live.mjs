@@ -149,7 +149,11 @@ async function open(address) {
 
 async function send(what, ...call) {
   await sendTx(say, what, ...call);
-  await refresh();
+  // It happened. A node that then fails to answer must not turn that into "try again".
+  try { await refresh(); } catch (e) {
+    console.error(e);
+    return say(`${what}: done. The page could not read the vault again, so what it shows may be out of date for a moment.`);
+  }
   say(`${what}: done.`);
 }
 /** Presses still being carried out. A second one would sign or send the same thing again. */
@@ -213,7 +217,8 @@ act('connect', async () => {
     me = wallet.address;
     $('seat-code').value = '';
     $('who').textContent = me ? `Connected: ${me}` : '';
-    await refresh();
+    // A silent node must not leave the wallet half connected: the next refresh fills the numbers in.
+    await refresh().catch((e) => { console.error(e); say(text(e)); });
   });
   $('connect').hidden = true;
 });
@@ -257,6 +262,8 @@ act('buy', async () => {
 act('sit', async () => {
   const same = pinned();
   await refresh();
+  // Taken in another tab or from another page since this one last looked: a second press would lock a second seat.
+  if (v.mine >= 0) return say(`This wallet already holds seat ${v.mine + 1}.`);
   if (v.balance < v.terms.seatSize) {
     // Said before any signature or approval, which would cost gas for nothing.
     return say(`This wallet holds ${amountText(v.balance, v.token.decimals)} ${v.token.symbol}, and a seat locks ${formatUnits(v.terms.seatSize, v.token.decimals)}.${$('buy').hidden ? ' Get the token on its launchpad first.' : ' Press “Get test tokens” first.'}`);
@@ -279,13 +286,19 @@ act('allow', async () => {
 act('leave', () => send('Leave', v.address, vaultAbi, 'leaveSeat', [BigInt(v.mine), pathOf(groupOf(v.table), v.mine)]));
 act('make', async () => {
   await refresh();
+  if (!(v.stage === 2 && v.mine >= 0)) throw new Error('There is no open ballot for a seat of this wallet.');
+  // The ball is for the vault, ask and seat on screen at the press. Signing and proving take a while.
+  const [where, askId, seat] = [v, v.askCount, v.table[v.mine]];
+  const seats = v.table.slice(0, v.ask.frozen ? v.ask.size : v.table.length);
+  const same = () => { if (v !== where || v.askCount !== askId || v.stage !== 2) throw new Error('The vault or the ask changed on the way, so no ball was made.'); };
   say('Sign the message in your wallet. Nothing is sent.');
   const id = await secret();
-  if (id.commitment !== v.table[v.mine].commitment) throw new Error('This seat was taken with another secret.');
+  same();
+  if (id.commitment !== seat.commitment) throw new Error('This seat was taken with another secret.');
   say('Making the proof on this device…');
-  const size = v.ask.frozen ? v.ask.size : v.table.length;
-  const ball = await makeBall(id, groupOf(v.table.slice(0, size)), await read('scope', [v.askCount]), zk);
-  $('ball').value = JSON.stringify({ vault: v.address, ask: String(v.askCount), nullifier: String(ball.nullifier), proof: ball.proof.map(String) });
+  const ball = await makeBall(id, groupOf(seats), await read('scope', [askId]), zk);
+  same();
+  $('ball').value = JSON.stringify({ vault: where.address, ask: String(askId), nullifier: String(ball.nullifier), proof: ball.proof.map(String) });
   staleSaid = '';
   say('The ball is ready. Switch your wallet to another account before you post it.');
 });

@@ -10,7 +10,7 @@
   },
   "scripts": {
     "compile": "hardhat build",
-    "test": "hardhat build && node --test --test-concurrency=1 test/vault.test.mjs",
+    "test": "hardhat build && node --test --test-concurrency=1 test/vault.test.mjs test/send.test.mjs",
     "test:fork": "hardhat build && node --test --test-concurrency=1 test/fork.test.mjs",
     "web:build": "hardhat build && node scripts/build-web.mjs",
     "web:check": "node scripts/check-web.mjs",

@@ -26,6 +26,7 @@
         <button class="main" id="object">Drop a black ball</button>
         <button id="pass">Let it pass</button>
       </div>
+      <p class="fine" id="first-click" style="margin:10px 0 0">First click builds the contract and proofs in this tab (~10 s, a few MB). After that it is quick.</p>
       <p class="status" id="status" role="status"></p>
     </div>
     <p class="fine">No wallet needed. This tab runs the real vault contract and makes real zero-knowledge proofs. The money, the clock and the other holders are simulated.</p>
@@ -54,7 +55,7 @@
 
 <section id="cheat">
   <h2>Try to break it</h2>
-  <p>Each button sends a dishonest transaction to the same contract, in this tab.</p>
+  <p>Each button sends a dishonest transaction to the same contract, in this tab. The first one builds its own copy of the ballot first, which takes a few seconds.</p>
   <ul class="tries">
     <li><button data-try="take">Creator takes the money before the ballot ends</button><output></output></li>
     <li><button data-try="twice">Holder drops the same ball twice</button><output></output></li>

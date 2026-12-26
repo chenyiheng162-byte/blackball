@@ -62,6 +62,7 @@ $('launch').addEventListener('submit', async (e) => {
   e.preventDefault();
   if ($('go').disabled) return;
   $('go').disabled = true;
+  $('done').hidden = true; // the last launch must not sit beside an error about this one
   try {
     const f = read();
     const me = wallet.address;

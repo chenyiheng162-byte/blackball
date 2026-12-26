@@ -189,7 +189,7 @@ async function live() {
   assert.equal(await v.read.seatsTaken(), 2);
   // The code belongs to one vault and one account, so it goes away with either.
   await p.click('#open button');
-  await p.waitForFunction(() => document.querySelector('#seat-code').value === '');
+  await p.waitForFunction(() => document.querySelector('#seat-code').value === '' && !document.querySelector('#vault').hidden);
   await p.click('#code');
   await p.waitForFunction((x) => document.querySelector('#seat-code').value === x, {}, String(code));
   await be(poster);
@@ -265,6 +265,9 @@ async function live() {
   // A vault on screen goes away when the next address turns out not to be one.
   const enter = async (address) => { await p.$eval('#address', (e, a) => { e.value = a; }, address); await p.click('#open button'); };
   const before = problems.length; // the page logs a refused address to the console, as it should
+  await p.$eval('#ball', (e) => { e.value = 'a ball made for the vault on screen'; });
+  await enter(vault);
+  await p.waitForFunction(() => document.querySelector('#ball').value === '');
   for (const bad of [token.address, 'not an address']) {
     await enter(vault);
     await p.waitForSelector('#vault:not([hidden])');

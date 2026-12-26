@@ -11,6 +11,25 @@ export const node = createPublicClient({
 });
 export const wallet = { address: undefined, client: undefined };
 
+/** Put the wallet on BNB Chain testnet. Many wallets, MetaMask among them, have to be told about it first. */
+async function onTestnet() {
+  const ask = (method, params) => window.ethereum.request({ method, params });
+  const there = async () => Number(await ask('eth_chainId')) === bscTestnet.id;
+  if (await there()) return;
+  const chainId = `0x${bscTestnet.id.toString(16)}`;
+  try {
+    await ask('wallet_switchEthereumChain', [{ chainId }]);
+  } catch (e) {
+    if (e.code === 4001) throw e; // declined
+    await ask('wallet_addEthereumChain', [{
+      chainId, chainName: bscTestnet.name, nativeCurrency: bscTestnet.nativeCurrency,
+      rpcUrls: ['https://bsc-testnet-rpc.publicnode.com'], blockExplorerUrls: [bscTestnet.blockExplorers.default.url],
+    }]);
+    // Adding a chain usually moves the wallet to it, but it need not.
+    if (!await there()) await ask('wallet_switchEthereumChain', [{ chainId }]);
+  }
+}
+
 /** @param {() => any} changed called now and whenever the wallet switches accounts */
 export async function connect(changed) {
   if (!window.ethereum) throw new Error('No browser wallet found. You can still try the demo without one.');
@@ -20,9 +39,7 @@ export async function connect(changed) {
     await changed();
   };
   const accounts = await window.ethereum.request({ method: 'eth_requestAccounts' });
-  if (Number(await window.ethereum.request({ method: 'eth_chainId' })) !== bscTestnet.id) {
-    await window.ethereum.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: '0x61' }] });
-  }
+  await onTestnet();
   await use(accounts);
   window.ethereum.on?.('accountsChanged', use);
 }

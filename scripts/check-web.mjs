@@ -117,21 +117,30 @@ async function serve(c) {
   await new Promise((r) => rpc.listen(0, '127.0.0.1', r));
   return { rpc, url: `http://127.0.0.1:${rpc.address().port}` };
 }
-/** A wallet extension that signs whatever it is asked to. */
-const inject = (p, url, account) => p.evaluateOnNewDocument((node, first) => {
+/** A wallet extension that signs whatever it is asked to. `fresh`: it sits on another chain and, like MetaMask,
+ *  has never heard of BNB Chain testnet until a page adds it. */
+const inject = (p, url, account, fresh = false) => p.evaluateOnNewDocument((node, first, unknown) => {
     let account = first;
+    let elsewhere = unknown;
     const heard = [];
     window.ethereum = {
       on: (name, f) => name === 'accountsChanged' && heard.push(f),
       use: (a) => { account = a; return Promise.all(heard.map((f) => f([a]))); },
       request: async ({ method, params }) => {
         if (method === 'eth_requestAccounts' || method === 'eth_accounts') return [account];
+        if (elsewhere && method === 'eth_chainId') return '0x1';
+        if (elsewhere && method === 'wallet_switchEthereumChain') throw Object.assign(new Error('Unrecognized chain ID "0x61".'), { code: 4902 });
+        if (method === 'wallet_addEthereumChain') {
+          if (params[0].chainId !== '0x61' || !params[0].rpcUrls.length) throw new Error('wrong chain added');
+          elsewhere = false;
+          return null;
+        }
         const r = await (await fetch(node, { method: 'POST', body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) })).json();
         if (r.error) throw Object.assign(new Error(r.error.message), r.error);
         return r.result;
       },
     };
-  }, url, account);
+  }, url, account, fresh);
 
 async function live() {
   const { chain } = await import('../test/chain.mjs');
@@ -154,7 +163,7 @@ async function live() {
 
   const p = await page(1280, 900);
   p.on('dialog', (d) => { p.asked = d.message(); d.dismiss(); });
-  await inject(p, url, h1.account.address);
+  await inject(p, url, h1.account.address, true);
   const be = (w) => p.evaluate((a) => window.ethereum.use(a), w.account.address);
   const until = (pattern) => p.waitForFunction((s) => new RegExp(s).test(document.querySelector('#status').textContent), { timeout: 60_000 }, pattern)
     .catch(async () => { throw new Error(`waited for "${pattern}", the page says "${await p.words('#status')}"`); });

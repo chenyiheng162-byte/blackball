@@ -116,7 +116,7 @@ In both, five holders sit down, three object, the ask for 90% is blocked, a late
 
 ## On BSC testnet
 
-Both rounds ran on the public testnet on 2026-12-24. The creator, the holders and the poster are all wallets of ours, so nobody was really anonymous.
+Both rounds ran on the public testnet on 24 and 25 December 2026 (UTC). The creator, the holders and the poster are all wallets of ours, so nobody was really anonymous.
 
 ### Flap
 

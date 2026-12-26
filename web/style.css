@@ -90,4 +90,10 @@ textarea{font:13px/1.45 ui-monospace,Menlo,monospace;min-height:96px}
   .who td{width:84px}
   main,.bar,footer{padding-left:16px;padding-right:16px}
 }
+#first-click{margin:8px 0 0}
+/* On a phone the balls have to stay on the first screen, under the lead, the ask and its two buttons. */
+@media (max-width:480px){
+  .lead{font-size:15px;line-height:1.4}
+  #first-click{font-size:12px;line-height:1.35;margin-top:6px}
+}
 @media (prefers-reduced-motion:reduce){.drop{transition:none}html{scroll-behavior:auto}}

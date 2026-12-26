@@ -51,7 +51,13 @@ export async function send(say, what, address, abi, functionName, args = []) {
   say(`${what}: confirm it in your wallet.`);
   const hash = await wallet.client.writeContract(request);
   say(`${what}: waiting for the chain…`);
-  const receipt = await node.waitForTransactionReceipt({ hash });
+  let receipt;
+  try {
+    receipt = await node.waitForTransactionReceipt({ hash });
+  } catch (e) {
+    // It is out already. A bare read error would look like a failure and invite a second purchase or launch.
+    throw new Error(`${what}: sent, but the result could not be read (${(e.shortMessage ?? e.message).split('\n')[0]}). It may still go through. Check transaction ${hash} before pressing again.`);
+  }
   if (receipt.status !== 'success') throw new Error('the transaction failed');
   return receipt;
 }

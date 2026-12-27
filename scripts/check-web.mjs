@@ -109,7 +109,7 @@ async function launchForm() {
   const p = await page(1280, 900);
   await p.goto(`${base}launch.html`);
   await p.waitForFunction(() => /3 seats can block an ask/.test(document.querySelector('#summary').textContent));
-  assert.match(await p.words('#summary'), /Tax: buys 3\.00%, sells 5\.00%, for 30 days after the launch; after that nothing more reaches the vault\. You wait 72 hours \(259,200 seconds\)/);
+  assert.match(await p.words('#summary'), /Tax: buys 3\.00%, sells 5\.00%, for 30 days after the launch; after that no new tax builds up for the vault\. You wait 72 hours \(259,200 seconds\)/);
   assert.match(await p.$eval('label[for="seat"]', (e) => e.textContent), /fractions allowed/);
   const set = (id, value) => p.$eval(id, (e, x) => { e.value = x; e.dispatchEvent(new Event('input', { bubbles: true })); }, value);
   await set('#buy', '3.14159'); // rounded to basis points before it is used

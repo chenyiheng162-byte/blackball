@@ -38,7 +38,7 @@ function refresh() {
     const hours = (f.notice + f.ballot) / 3600;
     // The tax rates and the wait are the ones that will be used, after rounding to basis points and seconds.
     const tax = (bps) => `${(bps / 100).toFixed(2)}%`;
-    $('summary').textContent = `What holders will see: ${f.balls === 1 ? 'one seat' : `${f.balls} seats`} can block an ask, by locking ${Number(formatEther(locked)).toLocaleString('en')} tokens, ${Number(locked * 100_000n / SUPPLY) / 1000}% of the supply. Tax: buys ${tax(f.buyTax)}, sells ${tax(f.sellTax)}, for ${TAX_DAYS} days after the launch; after that nothing more reaches the vault. You wait ${hours.toLocaleString('en', { maximumFractionDigits: 1 })} hours (${(f.notice + f.ballot).toLocaleString('en')} seconds) from asking to being paid.`;
+    $('summary').textContent = `What holders will see: ${f.balls === 1 ? 'one seat' : `${f.balls} seats`} can block an ask, by locking ${Number(formatEther(locked)).toLocaleString('en')} tokens, ${Number(locked * 100_000n / SUPPLY) / 1000}% of the supply. Tax: buys ${tax(f.buyTax)}, sells ${tax(f.sellTax)}, for ${TAX_DAYS} days after the launch; after that no new tax builds up for the vault. You wait ${hours.toLocaleString('en', { maximumFractionDigits: 1 })} hours (${(f.notice + f.ballot).toLocaleString('en')} seconds) from asking to being paid.`;
     ok = true;
   } catch (e) { $('summary').textContent = e.message; }
   // Typing during a launch must not offer a second one.

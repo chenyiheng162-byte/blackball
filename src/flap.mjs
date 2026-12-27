@@ -12,7 +12,7 @@ export const SUPPLY = eth('1000000');
 /** Test dollars that go into the pool. Flap has a floor for this. */
 export const POOL = eth('3500');
 export const MAX_BALLS = 20;
-/** How long a token launched here is taxed. After that Flap's token takes nothing, so nothing more reaches the vault. */
+/** How long a token launched here is taxed. Tax collected before then can still be waiting for the processor's dispatch(). */
 export const TAX_DAYS = 30;
 
 export const erc20 = parseAbi([

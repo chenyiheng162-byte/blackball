@@ -47,7 +47,7 @@ Node 22.13 or newer.
 1. **The tax arrives.** The token's own contract pays the vault.
 2. **Holders take seats.** A seat locks a fixed number of tokens and stores a commitment to a secret. The tokens come back when the holder leaves.
 3. **The creator asks** for an amount and gives a reason. A notice period starts, in which more holders can sit down.
-4. **The ballot opens.** The set of seats is frozen. Nobody can leave, so nobody votes with borrowed tokens.
+4. **The ballot opens.** Seats taken after voting opens cannot vote on this ask. Nobody can leave while voting is open.
 5. **Holders object, or do nothing.** Anyone can post a ball for a voter and pays the gas for it. The voter's own wallet never has to appear. The vault pays nothing for a ball: a reward would let the creator empty it with balls from seats of their own.
 6. **The ask is blocked or paid.** Once blocked, the next ask must wait. The wait doubles with each refusal, up to 32 times the first, and each paid ask takes back one doubling. So a tiny ask, even of one wei, cannot wipe a long record. If the ballot ends without enough balls, anyone can trigger the payment, which can only go to the creator's fixed address.
 
@@ -79,7 +79,7 @@ What anyone can check: the balls are valid and come from different seats, the se
 | | fill the table with friends | the number of balls is fixed, so a block still works; the crowd that voters hide in shrinks |
 | | keep asking until holders tire | the wait doubles with each refusal, up to 32 times the first |
 | | find out who objected | the chain shows the ball, its one-time code and the wallet that posted it, not the seat |
-| A holder | vote twice, vote with borrowed tokens, or sit down after voting began | the contract refuses |
+| A holder | vote twice, leave during voting, or vote with a seat taken after voting began | the contract refuses |
 | | block every ask | possible, for whoever locks enough tokens for the seats needed |
 | Whoever posts a ball for you | change it, or use it again | the contract refuses |
 | | not post it, or tell others that it came from you | possible: choose someone you trust, or use another wallet |

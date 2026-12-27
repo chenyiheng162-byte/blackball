@@ -1,6 +1,7 @@
 // Exercise the home page with a worker that cannot start or stops between clicks.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { readFileSync } from 'node:fs';
 
 async function page(t, Worker, scenario) {
   const elements = new Map();
@@ -67,4 +68,19 @@ test('a crash during setup releases a waiting click and all later requests', { t
   await attempt.onclick();
   assert.match(attempt.nextElementSibling.textContent, /Worker stopped/);
   assert.equal(attempt.disabled, false);
+});
+
+const source = (file) => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
+
+test('the first choice says that setup starts on load and needs no wallet', () => {
+  const hint = source('web/index.html').match(/id="first-click">([^<]+)</)?.[1];
+  assert.match(hint, /No wallet needed.*contract and proofs.*on load.*~10 s, a few MB/);
+});
+
+test('the seat form and the guide explain the cutoff before a holder locks tokens', () => {
+  const seatForm = source('web/live.html').split('id="seat"')[1].split('id="sit"')[0];
+  assert.match(seatForm, /after voting opens.*cannot vote.*cannot leave until voting ends/);
+  const guide = source('README.md');
+  assert.match(guide, /Seats taken after voting opens cannot vote on this ask/);
+  assert.doesNotMatch(guide, /or sit down after voting began \| the contract refuses/);
 });

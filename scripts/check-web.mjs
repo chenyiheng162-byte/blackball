@@ -46,7 +46,7 @@ async function demo() {
     assert.ok(await p.$$eval('#table .drop', (balls) => balls.every((b) => b.getBoundingClientRect().bottom < window.innerHeight)), 'the black balls are on the first screen');
     assert.ok(await p.$eval('#object', (b) => b.getBoundingClientRect().bottom <= window.innerHeight), `the main button is on the first screen at ${width}`);
     await p.shot(`home-${width}`);
-    assert.match(await p.words('#first-click'), /First click builds the contract and proofs in this tab \(~10 s, a few MB\)/, 'the first click says what it costs');
+    assert.equal(await p.words('#first-click'), 'No wallet needed. This tab starts preparing the contract and proofs on load (~10 s, a few MB).', 'the first choice explains setup time, size and wallet requirements');
     const home = await p.$eval('body', (e) => e.textContent);
     assert.match(home, /enough black balls from holders block it \(three in this demo\)/);
     assert.match(home, /In our testnet rounds, five seats and three balls: a guess is right three times in five, and there is no relay yet\./);

@@ -1,21 +1,26 @@
 import { formatEther } from 'viem';
 
 const $ = (id) => document.getElementById(id);
-const worker = new Worker(new URL('sandbox.js', document.baseURI), { type: 'module' });
+let worker;
+let stopped;
 const waiting = new Map();
 let calls = 0;
-worker.onmessage = ({ data: { id, result, error, progress } }) => {
+function receive({ data: { id, result, error, progress } }) {
+  if (!waiting.has(id)) return;
   if (progress) return waiting.get(id)?.onProgress?.(progress);
   const { yes, no } = waiting.get(id);
   waiting.delete(id);
   if (error === undefined) yes(result);
   else no(new Error(error));
-};
-worker.onerror = (e) => {
-  for (const { no } of waiting.values()) no(new Error(e.message || 'the demo could not start'));
+}
+function stop(e) {
+  stopped = new Error(e.message || 'the demo could not start');
+  for (const { no } of waiting.values()) no(stopped);
   waiting.clear();
-};
+  fail(stopped); // the worker may also have stopped between clicks
+}
 const chain = (method, ...args) => new Promise((yes, no) => {
+  if (stopped) return no(stopped);
   const onProgress = typeof args.at(-1) === 'function' ? args.pop() : undefined;
   waiting.set(++calls, { yes, no, onProgress });
   worker.postMessage({ id: calls, method, args });
@@ -74,14 +79,30 @@ svg.addEventListener('keydown', (e) => {
 });
 
 // ─── The round ───
-const fail = (e) => {
+let failed = false;
+function fail(e) {
+  if (failed) return; // several pending clicks may receive the same error
+  failed = true;
   console.error(e);
-  $('status').textContent = `The demo stopped: ${e.message}. Reload the page to try again.`;
-};
-const ready = chain('setup');
-ready.catch(fail);
+  $('first-click').hidden = true;
+  $('status').textContent = 'The interactive demo stopped. Try reloading the page or watch the recording.';
+  const video = Object.assign(document.createElement('a'), { href: 'demo.mp4', className: 'button', textContent: 'Watch the recorded demo' });
+  $('choices').replaceChildren(video, again('Try again'));
+}
+async function setup() {
+  try {
+    worker = new Worker(new URL('sandbox.js', document.baseURI), { type: 'module' });
+  } catch (e) {
+    stopped = e;
+    throw e;
+  }
+  worker.onmessage = receive;
+  worker.onerror = stop;
+  await chain('setup');
+}
 let isReady = false;
-ready.then(() => { isReady = true; }, () => {});
+const ready = setup();
+ready.then(() => { isReady = true; }, fail);
 function busy(on) {
   $('object').disabled = $('pass').disabled = on;
   if (on) $('first-click').hidden = true; // the status line says what is happening now

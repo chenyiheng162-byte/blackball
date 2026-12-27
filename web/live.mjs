@@ -40,6 +40,46 @@ const text = (e) => {
 const say = (s) => { $('status').textContent = s; };
 const when = (t) => new Date(Number(t) * 1000).toLocaleString();
 
+/** Why the creator asked, by ask number. The vault does not store it: it is only in the `Asked` event. `null` is "not found". */
+let reasons = new Map();
+async function readReason(address, id, asked) {
+  // The block of the ask is the first one stamped with its time. Step back from the newest, then halve.
+  const stamp = async (n) => (await node.getBlock({ blockNumber: n })).timestamp;
+  const head = await node.getBlockNumber({ cacheTime: 0 });
+  let low = head;
+  let high = head;
+  for (let step = 1000n; low > 0n && await stamp(low) >= asked; step *= 2n) {
+    high = low;
+    low = low > step ? low - step : 0n;
+  }
+  while (low < high) {
+    const mid = (low + high) / 2n;
+    if (await stamp(mid) < asked) low = mid + 1n;
+    else high = mid;
+  }
+  const to = low + 20n < head ? low + 20n : head;
+  const [event] = await node.getContractEvents({ address, abi: vaultAbi, eventName: 'Asked', args: { id }, fromBlock: low, toBlock: to });
+  return event?.args.reason ?? null;
+}
+function reasonText(id) {
+  const r = reasons.get(id);
+  if (r === undefined) return 'Reading it from the chain…';
+  if (r === null) return 'The node did not return it. It is in the Asked event of the transaction that made this ask. Open the vault again to retry.';
+  return r.trim() ? (r.length > 500 ? `${r.slice(0, 500)}…` : r) : 'None given';
+}
+function findReason(shown, id, asked) {
+  if (reasons.has(id)) return;
+  const found = reasons;
+  found.set(id, undefined);
+  readReason(shown.address, id, asked)
+    .catch((e) => { console.warn(e); return null; })
+    .then((r) => {
+      found.set(id, r);
+      // Only the vault and ask still on screen get it.
+      if (reasons === found && v === shown && v.askCount === id) $('reason-given').textContent = reasonText(id);
+    });
+}
+
 let updated; // when the numbers on screen were read
 let missed = 0; // refreshes in a row that no node answered
 
@@ -80,7 +120,8 @@ async function refresh() {
     ['Seats taken', String(seats)],
   ];
   if (ask) {
-    rows.push(['Asked for', money(ask.amount)], ['Black balls', `${ask.balls} of ${terms.ballsToBlock}`]);
+    findReason(shown, askCount, ask.ballotOpens - BigInt(terms.notice));
+    rows.push(['Asked for', money(ask.amount)], ['Reason given', reasonText(askCount), 'reason-given'], ['Black balls', `${ask.balls} of ${terms.ballsToBlock}`]);
     if (stage === 1) rows.push(['Voting opens', when(ask.ballotOpens)]);
     if (stage === 2) rows.push(['Voting ends', when(ask.ballotCloses)]);
     const crowd = ask.frozen ? ask.seats : seats;
@@ -88,7 +129,7 @@ async function refresh() {
   }
   // A block makes the creator wait; without the time, the form below looks usable when it is not.
   if (nextAskAt > now.timestamp) rows.push(['Next ask', `not before ${when(nextAskAt)}`]);
-  $('facts').replaceChildren(...rows.flatMap(([k, t]) => [Object.assign(document.createElement('dt'), { textContent: k }), Object.assign(document.createElement('dd'), { textContent: t })]));
+  $('facts').replaceChildren(...rows.flatMap(([k, t, id = '']) => [Object.assign(document.createElement('dt'), { textContent: k }), Object.assign(document.createElement('dd'), { textContent: t, id })]));
   $('pay').hidden = !(stage === 3 && me);
   const mine = table.findIndex((s) => me && s.holder.toLowerCase() === me.toLowerCase());
   v.mine = mine;
@@ -116,6 +157,7 @@ async function open(address) {
   updated = undefined;
   missed = 0;
   staleSaid = '';
+  reasons = new Map();
   $('freshness').textContent = '';
   // The ball, the status line and the ask form were the last vault's too.
   $('ball').value = '';
@@ -283,7 +325,14 @@ act('allow', async () => {
   await allowSeat();
   say('The vault may now lock one seat of tokens from this wallet.');
 });
-act('leave', () => send('Leave', v.address, vaultAbi, 'leaveSeat', [BigInt(v.mine), pathOf(groupOf(v.table), v.mine)]));
+act('leave', async () => {
+  const same = pinned();
+  // The path out depends on every other seat, and others may have sat down or left since the last read.
+  await refresh();
+  same();
+  if (v.mine < 0) return say('This wallet has no seat here any more.');
+  await send('Leave', v.address, vaultAbi, 'leaveSeat', [BigInt(v.mine), pathOf(groupOf(v.table), v.mine)]);
+});
 act('make', async () => {
   await refresh();
   if (!(v.stage === 2 && v.mine >= 0)) throw new Error('There is no open ballot for a seat of this wallet.');

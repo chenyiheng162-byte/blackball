@@ -277,6 +277,8 @@ async function live() {
   await p.type('#reason', 'Marketing');
   await p.click('#asking button');
   await until('Ask: done');
+  // The vault stores no reason, so the page has to read it from the ask's event.
+  await p.waitForFunction(() => document.querySelector('#reason-given')?.textContent === 'Marketing', { timeout: 30_000 });
   await c.wait(601);
   await be(h1);
   await p.waitForSelector('#make:not([disabled])');
@@ -352,6 +354,9 @@ async function live() {
 
   await be(h1);
   await p.waitForSelector('#leave:not([hidden]):not([disabled])');
+  // Another holder leaves between this page's last read and the press: the path out has to be the new one.
+  const theirs = await seatOf(h2);
+  await c.sent(v.write.leaveSeat([BigInt(theirs), await pathOfSeat(theirs)], { account: h2.account }));
   await p.click('#leave');
   await until('Leave: done');
   assert.equal(await token.read.balanceOf([h1.account.address]), eth('1000'));

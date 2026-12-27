@@ -31,7 +31,7 @@ const text = (e) => {
   const name = e.walk?.((x) => x.data?.errorName)?.data?.errorName;
   const known = {
     AlreadyDropped: 'This seat has already dropped a ball on this ask.', WrongStage: 'This is not possible at this stage. Reload to see where the ask stands.',
-    BadProof: 'The contract did not accept this ball. It may be for another ask or vault.', BallotRunning: 'Seats are closed while voting is open.',
+    BadProof: 'The contract did not accept this ball. It may be for another ask or vault.', BallotRunning: 'You cannot leave your seat while voting is open.',
     TooSoon: 'After a blocked ask there is a waiting time.', NotEnough: 'The vault holds less than that.',
     BlockTooExpensive: 'This vault’s terms ask holders for more than 5% of the supply, so it never pays out.', AskRunning: 'There is already an open ask.',
   };

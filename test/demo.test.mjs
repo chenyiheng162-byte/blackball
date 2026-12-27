@@ -99,3 +99,8 @@ test('the demo explains when a holder can leave without claiming to prevent all 
   assert.match(explanation, /Tokens stay locked while voting is open/);
   assert.doesNotMatch(explanation, /nobody votes with borrowed/);
 });
+
+test('a stale leave request reports the voting lock without saying new seats are closed', () => {
+  const live = source('web/live.mjs');
+  assert.equal(live.match(/BallotRunning: '([^']+)'/)?.[1], 'You cannot leave your seat while voting is open.');
+});

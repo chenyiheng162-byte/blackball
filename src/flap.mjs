@@ -12,6 +12,8 @@ export const SUPPLY = eth('1000000');
 /** Test dollars that go into the pool. Flap has a floor for this. */
 export const POOL = eth('3500');
 export const MAX_BALLS = 20;
+/** How long a token launched here is taxed. After that Flap's token takes nothing, so nothing more reaches the vault. */
+export const TAX_DAYS = 30;
 
 export const erc20 = parseAbi([
   'function mint(address,uint256)', 'function approve(address,uint256) returns (bool)', 'function deposit() payable',
@@ -37,7 +39,7 @@ export async function mineSalt(seed) {
 export function launchArgs({ factory, name, symbol, meta, salt, buyTax, sellTax, terms }) {
   return [{
     name, symbol, meta, totalSupply: SUPPLY, salt, quoteToken: FLAP.dollar, dexId: 0, poolQuote: POOL, poolToken: SUPPLY,
-    buyTaxRate: buyTax, sellTaxRate: sellTax, taxDuration: 30 * 86_400, antiFarmerDuration: 86_400,
+    buyTaxRate: buyTax, sellTaxRate: sellTax, taxDuration: TAX_DAYS * 86_400, antiFarmerDuration: 86_400,
     feeConfigs: [{ feeType: 4, bps: 10_000, configData: encodeAbiParameters(
       [{ type: 'tuple', components: [{ type: 'address' }, { type: 'bytes' }] }], [[factory, termsData(terms)]]) }],
     antiSniperMode: 0, exemptWindow: 0, exemptAddrs: [], creatorBuyQuote: 0n, extensionID: zeroHash, extensionData: '0x',

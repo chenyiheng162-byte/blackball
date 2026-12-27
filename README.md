@@ -26,7 +26,7 @@ BNB Chain Privacy Hackathon, tracks: Flap (*Privacy-Powered Token Launches*) and
 
 ## More to try
 
-`launch.html` launches a token through Flap's Portal on testnet, with its tax going to a new Blackball vault. It refuses a block that needs more than 20 balls or seats worth more than 5% of the supply. It accepts notice and ballot periods as short as about 10 minutes, so holders must check them.
+`launch.html` launches a token through Flap's Portal on testnet, with its tax going to a new Blackball vault. It refuses a block that needs more than 20 balls or seats worth more than 5% of the supply. It accepts notice and ballot periods as short as about 10 minutes, so holders must check them. A token launched there is taxed for 30 days; after that nothing more reaches its vault.
 
 `live.html` is the page for a real vault on BNB Chain testnet: read what the creator asks for and why (the reason is read from the ask's `Asked` event, which a public node may not return), take a seat, object, post a ball for someone else (they can send it to you as a link), ask, pay, leave. A wallet without the token is told so before anything is sent; on a Flap vault the page can also mint Flap's test dollars and buy enough for a seat, so test BNB for gas is all you need. If another page takes the seat, such as a launchpad's page for the vault, `live.html` gives the seat code (`takeSeat`'s `commitment`) and sets the token allowance.
 
@@ -150,6 +150,7 @@ This ran on **our own copy of OpenFour**, not on Four.meme's deployment: new pro
 - **The secret is a wallet signature.** You can recover it on any device, and so can a fake site that gets you to sign the same message. It would learn how you voted and could vote for you. It could not take your tokens.
 - **The creator still sets the terms**, and is paid if nobody objects. Holders must read the seat size and the periods before they rely on them.
 - **Only the tax is covered**, not tokens the creator bought or received. The creator can also choose another vault for the next token.
+- **The tax can be time-limited.** `launch.html` sets 30 days on Flap. What is already in the vault still needs an ask.
 - **Misuse.** A creator could seat only friends and point to a vault that nobody would ever block. The live page shows how many seats are taken, but nobody can see who is behind them.
 - Neither launchpad has reviewed or listed these contracts. On BNB Chain mainnet, Flap must first enable a factory.
 

@@ -195,13 +195,16 @@ async function open(address) {
 }
 
 async function send(what, ...call) {
+  const where = v;
   await sendTx(say, what, ...call);
+  // Another vault may have been opened while the chain was answering: "done" alone would read as being about that one.
+  const done = () => (v?.address === where.address ? `${what}: done.` : `${what}: done, on the vault at ${where.address}, which is no longer the one open here.`);
   // It happened. A node that then fails to answer must not turn that into "try again".
   try { await refresh(); } catch (e) {
     console.error(e);
-    return say(`${what}: done. The page could not read the vault again, so what it shows may be out of date for a moment.`);
+    return say(`${done()} The page could not read the vault again, so what it shows may be out of date for a moment.`);
   }
-  say(`${what}: done.`);
+  say(done());
 }
 /** Presses still being carried out. A second one would sign or send the same thing again. */
 const running = new Set();
@@ -382,8 +385,11 @@ act('post', async () => {
     ? 'Voting is not open on this vault yet, so this ball cannot be posted.'
     : 'The ballot for this ask is no longer open, so this ball cannot be posted.');
   if (v.mine >= 0 && !window.confirm(`This wallet holds seat ${v.mine + 1}. If it posts the ball, everyone will assume that the ball is yours. Post it anyway?`)) return say('Not posted. Switch to another account.');
+  const posted = $('ball').value;
   await send('Post the ball', v.address, vaultAbi, 'blackball', [BigInt(b.nullifier), b.proof.map(BigInt)]);
-  $('ball').value = ''; // a posted ball is spent; leaving it in the box invites posting it again
+  // A posted ball is spent; leaving it in the box invites posting it again. Anything put there since is not it.
+  if ($('ball').value !== posted) return;
+  $('ball').value = '';
   staleSaid = '';
 });
 act('asking', () => {

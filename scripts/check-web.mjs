@@ -338,8 +338,23 @@ async function live() {
   await other.waitForSelector('#post:not([disabled])');
   assert.ok(await fits(other), 'no sideways scroll, with a wallet connected');
   await other.shot('given');
+  // Another vault is opened while the chain is still answering: the late "done" says which vault it is about,
+  // and what has been put in the ball box since stays there.
+  const more = await c.sent(funder.write.open([template.address, token.address, wbnb.address, terms]));
+  const second = `0x${more.logs.at(-1).data.slice(26)}`;
+  let answer;
+  hold.set('eth_getTransactionReceipt', new Promise((r) => { answer = r; }));
   await other.click('#post');
+  await other.waitForFunction(() => /Post the ball: waiting for the chain/.test(document.querySelector('#status').textContent));
+  await other.$eval('#address', (e, a) => { e.value = a; }, second);
+  await other.click('#open button');
+  await other.waitForFunction(() => document.querySelector('#ball').value === '' && !document.querySelector('#vault').hidden);
+  await other.$eval('#ball', (e) => { e.value = 'the next ball'; });
+  answer();
+  hold.clear();
   await other.waitForFunction(() => /Post the ball: done/.test(document.querySelector('#status').textContent));
+  assert.match(await other.words('#status'), new RegExp(`done, on the vault at ${vault}, which is no longer the one open here`, 'i'));
+  assert.equal(await other.$eval('#ball', (e) => e.value), 'the next ball', 'a late result cleared a ball put in the box since');
   await other.close();
   const stale = new URL(link);
   stale.hash = new URLSearchParams({ ball: JSON.stringify(wrongAsk) });

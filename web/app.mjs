@@ -218,7 +218,7 @@ const WHY = {
   AlreadyDropped: 'This seat’s one-time code is already used.',
   WrongStage: 'The ballot is still open.',
   BadProof: 'The proof does not match the seats, or the code, that this ballot was opened with.',
-  BallotRunning: 'Tokens stay locked until the ballot ends, so nobody votes with borrowed ones.',
+  BallotRunning: 'Tokens stay locked while voting is open. You can leave when the ballot ends.',
 };
 document.querySelectorAll('[data-try]').forEach((button) => {
   const out = button.nextElementSibling;

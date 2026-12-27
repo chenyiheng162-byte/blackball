@@ -15,7 +15,7 @@ async function page(t, Worker, scenario) {
   };
   t.mock.method(console, 'error', () => {});
   t.mock.method(globalThis, 'fetch', async () => ({ json: async () => ({}) }));
-  const attempt = Object.assign(get('attempt'), { dataset: { try: 'take' }, nextElementSibling: {} });
+  const attempt = Object.assign(get('attempt'), { dataset: { try: 'take' }, nextElementSibling: element() });
   globalThis.document = {
     baseURI: 'https://example.invalid/blackball/', getElementById: get,
     createElementNS: element, createElement: element, querySelectorAll: (selector) => selector === '[data-try]' ? [attempt] : [],
@@ -83,4 +83,19 @@ test('the seat form and the guide explain the cutoff before a holder locks token
   const guide = source('README.md');
   assert.match(guide, /Seats taken after voting opens cannot vote on this ask/);
   assert.doesNotMatch(guide, /or sit down after voting began \| the contract refuses/);
+});
+
+test('the demo explains when a holder can leave without claiming to prevent all borrowing', async (t) => {
+  const get = await page(t, class {
+    postMessage({ id, method }) {
+      const result = method === 'attempt' ? { refused: true, error: 'BallotRunning' } : {};
+      this.onmessage({ data: { id, result } });
+    }
+  }, 'leave');
+  const attempt = get('attempt');
+  attempt.dataset.try = 'leave';
+  await attempt.onclick();
+  const [, explanation] = attempt.nextElementSibling.children;
+  assert.match(explanation, /Tokens stay locked while voting is open/);
+  assert.doesNotMatch(explanation, /nobody votes with borrowed/);
 });

@@ -463,6 +463,31 @@ async function live() {
   await until('already holds seat');
   assert.equal(await v.read.seatsTaken(), seats, 'a second seat was locked');
   console.log('live: an unread result stays done, a moved ask makes no ball, and a seat is not taken twice');
+  // A read that began earlier and answers last must not put its older numbers back.
+  await p.evaluate(() => {
+    const real = window.fetch;
+    window.fetch = async (...args) => {
+      const answer = await real(...args);
+      if (window.holdNext && String(args[1]?.body).includes('"eth_call"')) {
+        window.holdNext = false;
+        await new Promise((r) => { window.release = r; });
+      }
+      return answer;
+    };
+    window.holdNext = true;
+  });
+  const onScreen = () => p.$eval('#facts dd', (e) => e.textContent); // the first row: tax held
+  const earlier = await onScreen();
+  const slow = be(h1); // one answer of this read is held back until a later read is on screen
+  await p.waitForFunction(() => window.release);
+  await c.sent(c.wallets[0].sendTransaction({ to: vault, value: eth('5') }));
+  await be(h1);
+  const later = await onScreen();
+  assert.notEqual(later, earlier, 'the later read shows the new tax');
+  await p.evaluate(() => window.release());
+  await slow; // the page has finished with the earlier read
+  assert.equal(await onScreen(), later, 'an older read replaced newer numbers');
+  console.log('live: a slow, older read does not replace newer numbers');
   await p.goto(`${base}live.html?vault=${token.address}&rpc=${encodeURIComponent(url)}`);
   await p.waitForFunction(() => /no Blackball vault/.test(document.querySelector('#error').textContent));
   // A vault on screen goes away when the next address turns out not to be one.

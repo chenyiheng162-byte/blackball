@@ -82,6 +82,8 @@ function findReason(shown, id, asked) {
 
 let updated; // when the numbers on screen were read
 let missed = 0; // refreshes in a row that no node answered
+let begun = 0; // refreshes started
+let shownRead = 0; // the latest of them whose numbers reached the screen
 
 async function refresh() {
   const shown = v;
@@ -89,6 +91,7 @@ async function refresh() {
   // Every read is of the vault that was open when this refresh began, so a vault
   // opened meanwhile cannot have the last one's numbers written into it.
   const here = (functionName, args = []) => node.readContract({ address: shown.address, abi: vaultAbi, functionName, args });
+  const read = ++begun;
   let stage, pot, terms, askCount, seats, now, ask, size, table, balance, nextAskAt;
   try {
     [stage, pot, terms, askCount, seats, now, nextAskAt] = await Promise.all([
@@ -101,12 +104,14 @@ async function refresh() {
     balance = me ? await node.readContract({ address: shown.token.address, abi: erc20, functionName: 'balanceOf', args: [me] }) : 0n;
   } catch (e) {
     // The old numbers stay up, but after the node has missed twice they say so.
-    if (v === shown && updated && ++missed >= 2) {
+    if (v === shown && read > shownRead && updated && ++missed >= 2) {
       $('freshness').textContent = `Last updated ${updated.toLocaleTimeString()} — the node is not answering, so these numbers may be out of date.`;
     }
     throw e;
   }
-  if (v !== shown) return;
+  // A slower refresh that began before the one on screen would put older numbers back.
+  if (v !== shown || read < shownRead) return;
+  shownRead = read;
   missed = 0;
   updated = new Date();
   $('freshness').textContent = `Last updated ${updated.toLocaleTimeString()}.`;

@@ -166,6 +166,30 @@ describe('black balls', () => {
     assert.equal(await v.vault.read.strikes(), 1);
   });
 
+  test('the wait stops doubling at 32 times the first, and a long record outlasts one paid ask', async () => {
+    const v = await open({ balls: 1 });
+    await v.fund(eth('5'));
+    const id = await v.sit(holders[0]);
+    const block = async (ask) => {
+      await c.sent(v.by(creator).ask([eth('1'), '']));
+      await c.wait(DAY);
+      const { blockNumber } = await v.drop(await v.ball(id, ask));
+      const { timestamp } = await c.pub.getBlock({ blockNumber });
+      const waits = Number(await v.vault.read.nextAskAt() - timestamp);
+      await c.wait(waits + 1);
+      return waits / (3 * DAY);
+    };
+    const waits = [];
+    for (let ask = 1n; ask <= 8n; ask++) waits.push(await block(ask));
+    assert.deepEqual(waits, [1, 2, 4, 8, 16, 32, 32, 32]);
+
+    await c.sent(v.by(creator).ask([1n, '']));
+    await c.wait(3 * DAY);
+    await c.sent(v.by(creator).pay());
+    assert.equal(await v.vault.read.strikes(), 7);
+    assert.equal(await block(10n), 32);
+  });
+
   test('balls from a seat of dust take nothing out of the vault', async () => {
     const v = await open({ seat: 1n, balls: 1 });
     await v.fund(eth('5'));

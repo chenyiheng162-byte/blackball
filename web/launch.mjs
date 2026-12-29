@@ -6,8 +6,9 @@ import { connect, local, node, query, send as sendTx, wallet } from './chain.mjs
 const $ = (id) => document.getElementById(id);
 const say = (s) => { $('status').textContent = s; };
 const send = (...args) => sendTx(say, ...args);
-const known = await fetch('deployments.json').then((r) => r.json()).catch(() => ({}));
-const factory = (local && query.get('factory')) || known.flapFactory;
+// `null`: the list of addresses did not arrive, which says nothing about whether the factory is deployed.
+const known = await fetch('deployments.json').then((r) => (r.ok ? r.json() : null)).catch(() => null);
+const factory = (local && query.get('factory')) || known?.flapFactory;
 
 let launching = false;
 /** What the form says, or an Error that explains what is wrong with it. */
@@ -46,7 +47,8 @@ function refresh() {
 }
 $('launch').addEventListener('input', refresh);
 refresh();
-if (!factory) say('The Blackball factory is not on the public testnet yet, so this page cannot launch.');
+if (!factory) say(known ? 'The Blackball factory is not on the public testnet yet, so this page cannot launch.'
+  : 'The page could not load its contract addresses, so it cannot launch. Reload to try again.');
 
 const REASON = {
   BadTerms: 'The vault refused these terms.', BlockTooExpensive: 'These terms make it too expensive to object.',

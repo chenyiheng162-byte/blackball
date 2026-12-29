@@ -157,6 +157,15 @@ async function launchSwitched() {
   assert.match(await p.words('#status'), /account changed on the way, so nothing was launched/);
   assert.deepEqual(sent, [], 'nothing was sent for the launch');
   problems.length = logged;
+  // The wallet locks or disconnects the site: the button to connect again has to come back.
+  assert.ok(await p.$('#connect[hidden]'), 'no connect button while connected');
+  await p.evaluate(() => window.ethereum.lock());
+  await p.waitForSelector('#connect:not([hidden])', { timeout: 10_000 });
+  assert.ok(await p.$('#go[disabled]'), 'nothing to launch with');
+  await p.click('#connect');
+  await p.waitForSelector('#go:not([disabled])');
+  assert.ok(await p.$('#connect[hidden]'), 'connected again');
+  assert.equal(await p.evaluate(() => window.ethereum.listeners()), 1, 'one listener after connecting twice');
   await p.close();
   rpc.close();
   console.log('launch form: switching accounts mid-way stops the launch');
@@ -192,6 +201,9 @@ const inject = (p, url, account, fresh = false) => p.evaluateOnNewDocument((node
     const heard = [];
     window.ethereum = {
       on: (name, f) => name === 'accountsChanged' && heard.push(f),
+      removeListener: (name, f) => { const i = heard.indexOf(f); if (i >= 0) heard.splice(i, 1); },
+      listeners: () => heard.length,
+      lock: () => Promise.all(heard.map((f) => f([]))), // the pages see no account; asking again unlocks the same one
       use: (a) => { account = a; return Promise.all(heard.map((f) => f([a]))); },
       request: async ({ method, params }) => {
         if (method === 'eth_requestAccounts' || method === 'eth_accounts') return [account];
@@ -239,6 +251,11 @@ async function live() {
   await p.goto(`${base}live.html?vault=${vault}&rpc=${encodeURIComponent(url)}`);
   await p.waitForSelector('#vault:not([hidden])');
   await p.click('#connect');
+  await p.waitForSelector('#sit:not([hidden])');
+  await p.evaluate(() => window.ethereum.lock());
+  await p.waitForSelector('#connect:not([hidden])', { timeout: 10_000 });
+  await p.click('#connect');
+  await p.waitForSelector('#connect[hidden]');
   await p.waitForSelector('#sit:not([hidden])');
   // Pressed twice in a hurry: one allowance and one seat are sent, not two of each.
   const table = async () => v.read.table([0n, await v.read.tableSize()]);

@@ -55,6 +55,7 @@ async function onTestnet() {
   }
 }
 
+let listener; // what hears the wallet's account switches
 /** @param {() => any} changed called now and whenever the wallet switches accounts */
 export async function connect(changed) {
   if (!window.ethereum) throw new Error('No browser wallet found. You can still try the demo without one.');
@@ -66,7 +67,9 @@ export async function connect(changed) {
   const accounts = await window.ethereum.request({ method: 'eth_requestAccounts' });
   await onTestnet();
   await use(accounts);
-  window.ethereum.on?.('accountsChanged', use);
+  // The button comes back after a disconnect, so this can run again: one listener, not one per press.
+  if (listener) window.ethereum.removeListener?.('accountsChanged', listener);
+  window.ethereum.on?.('accountsChanged', listener = use);
 }
 
 /** Simulate first, so that a refusal costs nothing and comes with its reason. */

@@ -61,8 +61,9 @@ const explain = (e) => {
 };
 $('connect').onclick = () => connect(() => {
   if (factory) say(wallet.address ? `Connected: ${wallet.address}` : '');
+  $('connect').hidden = Boolean(wallet.address); // a locked or disconnected wallet needs the button again
   refresh();
-}).then(() => { $('connect').hidden = true; }, explain);
+}).catch(explain);
 
 $('launch').addEventListener('submit', async (e) => {
   e.preventDefault();

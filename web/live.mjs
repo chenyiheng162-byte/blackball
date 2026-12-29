@@ -267,10 +267,10 @@ act('connect', async () => {
     me = wallet.address;
     $('seat-code').value = '';
     $('who').textContent = me ? `Connected: ${me}` : '';
+    $('connect').hidden = Boolean(me); // a locked or disconnected wallet needs the button again
     // A silent node must not leave the wallet half connected: the next refresh fills the numbers in.
     await refresh().catch((e) => { console.error(e); say(text(e)); });
   });
-  $('connect').hidden = true;
 });
 const secret = () => seatIdentity((message) => wallet.client.signMessage({ message }), v.address, bscTestnet.id);
 /** Remembers the account and vault, and stops if either was switched meanwhile: a seat taken with another one's code could never vote. */

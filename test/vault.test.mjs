@@ -101,6 +101,15 @@ describe('money', () => {
     assert.equal(await quote.read.balanceOf([creator.account.address]), eth('7'));
     await refuses(v.by(poster).onERC20TaxReceived([quote.address, 1n]), 'NotFunder');
   });
+
+  test('tax in any coin but the launch quote is refused, from the funder and the token alike', async () => {
+    const v = await open({}, quote);
+    for (const sender of [funder.address, token.address]) {
+      const wallet = await c.as(sender);
+      await refuses(v.by(wallet).onERC20TaxReceived([wbnb.address, 1n]), 'WrongAsset');
+      await c.sent(v.by(wallet).onERC20TaxReceived([quote.address, 1n]));
+    }
+  });
 });
 
 describe('black balls', () => {

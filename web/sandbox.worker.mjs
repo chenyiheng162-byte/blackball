@@ -89,6 +89,8 @@ async function world() {
 
 let game;
 let cheat;
+/** The five buttons share one ballot and can be pressed together; the machine takes one transaction at a time. */
+let turn = Promise.resolve();
 /** Runs a call that the contract should refuse, and says how it refused. */
 async function refusal(call) {
   try {
@@ -135,20 +137,25 @@ const api = {
     await w.vault.send(address('poster'), 'pay');
     return w.view();
   },
-  async attempt(name, progress) {
-    cheat ??= (async () => {
-      const w = await world();
-      await w.post(w.mine = await w.ball(YOU));
-      return w;
-    })();
-    const w = await cheat;
-    // The late holder's seat and proof are preparation too; only the post is the dishonest transaction.
-    if (name === 'late' && !w.lateBall) {
-      if (!w.ids[SEATS]) await w.sit(SEATS);
-      w.lateBall = await w.ball(SEATS);
-    }
-    progress?.('sending');
-    return refusal(() => tries[name](w));
+  attempt(name, progress) {
+    const run = async () => {
+      cheat ??= (async () => {
+        const w = await world();
+        await w.post(w.mine = await w.ball(YOU));
+        return w;
+      })();
+      const w = await cheat;
+      // The late holder's seat and proof are preparation too; only the post is the dishonest transaction.
+      if (name === 'late' && !w.lateBall) {
+        if (!w.ids[SEATS]) await w.sit(SEATS);
+        w.lateBall = await w.ball(SEATS);
+      }
+      progress?.('sending');
+      return refusal(() => tries[name](w));
+    };
+    const result = turn.then(run);
+    turn = result.catch(() => {}); // one that could not run must not stop the next
+    return result;
   },
   /** The creator tries to collect the blocked ask, on the visitor's own ballot. */
   async takeAnyway() {

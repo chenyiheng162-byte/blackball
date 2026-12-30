@@ -102,6 +102,14 @@ async function demo() {
   await p.shot('passed');
   await p.close();
   console.log('demo: letting it pass pays the creator');
+  // All five pressed at once, before their ballot exists: each still gets the contract's own answer.
+  const q = await page(1280, 800);
+  await q.goto(base);
+  await q.$$eval('[data-try]', (buttons) => buttons.forEach((b) => b.click()));
+  await q.waitForFunction(() => [...document.querySelectorAll('[data-try]')].every((b) => !b.disabled));
+  for (const said of await q.$$eval('[data-try]', (buttons) => buttons.map((b) => b.nextElementSibling.textContent))) assert.match(said, /^Refused\./, said);
+  await q.close();
+  console.log('demo: five cheats pressed together are each refused');
 }
 
 /** The launch form says the terms that will actually be used, after rounding. */

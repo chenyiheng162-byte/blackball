@@ -424,6 +424,16 @@ function offerGiven() {
   }
   $('objecting').scrollIntoView();
 }
+// A link pasted where this vault is already open changes only the part after the #, which loads nothing anew.
+window.addEventListener('hashchange', async () => {
+  const ball = new URLSearchParams(location.hash.slice(1)).get('ball');
+  if (!ball) return;
+  given = ball;
+  if (!v || $('vault').hidden) return; // whatever opens a vault next offers it
+  // The ask on screen can be some seconds old, and the ball may be for a newer one.
+  try { await refresh(); } catch (e) { console.error(e); return say(text(e)); }
+  if (!$('vault').hidden) offerGiven(); // another vault may have been opened meanwhile
+});
 const first = query.get('vault') ?? Object.values(known.vaults ?? {})[0];
 if (first) {
   $('address').value = first;

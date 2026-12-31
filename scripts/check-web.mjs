@@ -388,6 +388,18 @@ async function live() {
   await late.waitForFunction(() => /black ball for ask 2, but this vault is on ask 1/.test(document.querySelector('#status').textContent));
   assert.equal(await late.$eval('#ball', (e) => e.value), '', 'an expired ball was put in the box');
   await late.close();
+  // Pasted where this vault is already open, the link changes only the part after the #, which loads nothing anew.
+  const there = await page(375, 812);
+  const bare = new URL(link);
+  bare.hash = '';
+  await there.goto(bare.href);
+  await there.waitForSelector('#vault:not([hidden])');
+  await there.evaluate(() => { window.kept = true; });
+  await there.goto(link);
+  await there.waitForFunction(() => /black ball (to post|for this ask)/.test(document.querySelector('#status').textContent), { timeout: 30_000 });
+  assert.ok(await there.evaluate(() => window.kept), 'the page was loaded anew, so this did not test a change of the # alone');
+  assert.equal(await there.$eval('#ball', (e) => e.value), new URLSearchParams(new URL(link).hash.slice(1)).get('ball'), 'a ball pasted as a link did not reach the box');
+  await there.close();
   await p.waitForFunction(() => /blocked/.test(document.querySelector('#headline').textContent));
   assert.match(await p.words('#facts'), /Next asknot before \S/, 'a blocked vault says when the creator may ask again');
   console.log('live: sat down, asked, objected through a link that another wallet posted; the vault is at stage', await v.read.stage());

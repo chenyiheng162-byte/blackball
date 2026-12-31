@@ -87,9 +87,21 @@ describe('money', () => {
 
   test('bad terms are refused', async () => {
     // The last one is cheap in tokens, yet no crowd could ever drop a million balls.
-    for (const bad of [{ payee: zeroAddress }, { seat: 0n }, { balls: 0 }, { balls: 21 }, { seat: 1n, balls: 1_000_000 }, { notice: 59 }, { ballot: 31 * DAY }]) {
+    for (const bad of [{ payee: zeroAddress }, { seat: 0n }, { balls: 0 }, { balls: 21 }, { seat: 1n, balls: 1_000_000 }, { notice: 59 }, { ballot: 59 }, { notice: 31 * DAY }, { ballot: 31 * DAY }]) {
       await refuses(open(bad), 'BadTerms|reverted');
     }
+  });
+
+  test('a vault with no token, its own tax as the seat token, or itself as payee, is refused', async () => {
+    await refuses(open({}, wbnb, { address: zeroAddress }), 'BadTerms|reverted');
+    await refuses(open({}, token, token), 'BadTerms|reverted');
+    const { result: next } = await c.pub.simulateContract({
+      address: funder.address, abi: funder.abi, functionName: 'open', account: creator.account,
+      args: [template.address, token.address, wbnb.address, terms()],
+    });
+    await refuses(open({ payee: next }), 'BadTerms|reverted');
+    // The same address takes ordinary terms, so it was the payee that was refused.
+    assert.equal((await open()).address.toLowerCase(), next.toLowerCase());
   });
 
   test('ERC-20 tax is held and paid the same way', async () => {

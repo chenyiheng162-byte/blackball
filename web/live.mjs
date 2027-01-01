@@ -92,6 +92,7 @@ async function refresh() {
   // opened meanwhile cannot have the last one's numbers written into it.
   const here = (functionName, args = []) => node.readContract({ address: shown.address, abi: vaultAbi, functionName, args });
   const read = ++begun;
+  const who = me; // and for one account
   let stage, pot, terms, askCount, seats, now, ask, size, table, balance, nextAskAt;
   try {
     [stage, pot, terms, askCount, seats, now, nextAskAt] = await Promise.all([
@@ -101,7 +102,7 @@ async function refresh() {
     size = await here('tableSize');
     table = [];
     for (let i = 0n; i < size; i += 200n) table.push(...await here('table', [i, i + 200n]));
-    balance = me ? await node.readContract({ address: shown.token.address, abi: erc20, functionName: 'balanceOf', args: [me] }) : 0n;
+    balance = who ? await node.readContract({ address: shown.token.address, abi: erc20, functionName: 'balanceOf', args: [who] }) : 0n;
   } catch (e) {
     // The old numbers stay up, but after the node has missed twice they say so.
     if (v === shown && read > shownRead && updated && ++missed >= 2) {
@@ -111,6 +112,8 @@ async function refresh() {
   }
   // A slower refresh that began before the one on screen would put older numbers back.
   if (v !== shown || read < shownRead) return;
+  // The balance is the account's the wallet has left: read again for the one it is on now.
+  if (who !== me) return refresh();
   shownRead = read;
   missed = 0;
   updated = new Date();

@@ -203,6 +203,7 @@ async function serve(c) {
     for await (const x of req) body += x;
     const one = async ({ id, method, params }) => {
       await hold.get(method);
+      await hold.get(params?.[0]?.data?.slice(0, 10)); // or one contract function, by its selector
       if (fail.has(method)) return { jsonrpc: '2.0', id, error: { code: -32000, message: 'the node is down' } };
       try { return { jsonrpc: '2.0', id, result: await c.rpc(method, ...(params ?? [])) }; } catch (e) {
         return { jsonrpc: '2.0', id, error: { code: e.code ?? -32000, message: e.message, data: e.data?.data ?? e.data } };
@@ -299,6 +300,27 @@ async function live() {
   assert.doesNotMatch(await p.words('#seat-text'), /holds seat/, 'the last account\u2019s seat stayed up');
   assert.ok(await p.$eval('#leave', (e) => e.hidden), 'Leave stayed up for an account whose seat was never read');
   fail.delete('eth_call');
+  problems.length = quiet;
+  await be(h1);
+  await p.waitForSelector('#leave:not([hidden])');
+
+  // The first account's balance is still on its way when the wallet switches and the new account's read fails:
+  // what arrives late must not be shown as what the second account holds.
+  let arrive;
+  hold.set('0x70a08231', new Promise((r) => { arrive = r; })); // balanceOf(address)
+  const first = be(h1); // starts a read for the first account, which stops at its balance
+  // (the wallet call only returns once that read does, so it is not awaited yet)
+  await new Promise((r) => setTimeout(r, 1500));
+  hold.delete('0x70a08231');
+  fail.add('eth_call');
+  await p.$eval('#status', (e) => { e.textContent = ''; });
+  await be(h2);
+  await until('Could not reach the node');
+  fail.delete('eth_call');
+  arrive();
+  await first;
+  await p.waitForFunction(() => /no seat/.test(document.querySelector('#seat-text').textContent));
+  assert.doesNotMatch(await p.words('#seat-text'), /It holds/, 'the last account\u2019s balance was shown as this one\u2019s');
   problems.length = quiet;
   await be(h1);
   await p.waitForSelector('#leave:not([hidden])');

@@ -1,7 +1,7 @@
 import { formatEther, parseEther, parseEventLogs, toHex } from 'viem';
 import { factory as factoryAbi, portal as portalAbi } from 'virtual:abi';
 import { erc20, FLAP, launchArgs, MAX_BALLS, mineSalt, POOL, SUPPLY, TAX_DAYS } from '../src/flap.mjs';
-import { connect, local, node, query, send as sendTx, wallet } from './chain.mjs';
+import { connect, local, node, query, send as sendTx, unreachable, wallet } from './chain.mjs';
 
 const $ = (id) => document.getElementById(id);
 const say = (s) => { $('status').textContent = s; };
@@ -56,6 +56,7 @@ const REASON = {
 const explain = (e) => {
   console.error(e);
   if (e.code === 4001 || e.cause?.code === 4001) return say('You declined it in the wallet.');
+  if (unreachable(e)) return say('Could not reach the node. Check your connection and press Launch again.');
   const name = e.walk?.((x) => x.data?.errorName)?.data?.errorName;
   say(REASON[name] ?? name ?? e.shortMessage ?? e.message);
 };

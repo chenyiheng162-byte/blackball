@@ -175,8 +175,21 @@ async function launchSwitched() {
   assert.ok(await p.$('#connect[hidden]'), 'connected again');
   assert.equal(await p.evaluate(() => window.ethereum.listeners()), 1, 'one listener after connecting twice');
   await p.close();
+  // No node answers: say so in words, not as the library's "HTTP request failed."
+  const q = await page(375, 812);
+  await inject(q, url, first);
+  await q.goto(`${base}launch.html?factory=${first}&rpc=${encodeURIComponent('http://127.0.0.1:1')}`);
+  await q.click('#connect');
+  await q.waitForSelector('#go:not([disabled])');
+  const before = problems.length;
+  await q.click('#go');
+  await q.waitForFunction(() => /failed|reach/i.test(document.querySelector('#status').textContent));
+  assert.equal(await q.words('#status'), 'Could not reach the node. Check your connection and press Launch again.');
+  assert.ok(await q.$('#go:not([disabled])'), 'Launch can be pressed again');
+  problems.length = before;
+  await q.close();
   rpc.close();
-  console.log('launch form: switching accounts mid-way stops the launch');
+  console.log('launch form: switching accounts mid-way stops the launch; a dead node is explained');
 }
 
 /** The local chain over HTTP, like a public node. */

@@ -268,6 +268,10 @@ act('connect', async () => {
     $('seat-code').value = '';
     $('who').textContent = me ? `Connected: ${me}` : '';
     $('connect').hidden = Boolean(me); // a locked or disconnected wallet needs the button again
+    // The seat panel and the buttons were about the last account. They stay off until this one has been read.
+    $('seat-text').textContent = me ? 'Reading what this wallet holds…' : 'Connect a wallet to take a seat.';
+    for (const id of ['sit', 'leave', 'buy', 'pay', 'asking']) $(id).hidden = true;
+    $('make').disabled = $('post').disabled = true;
     // A silent node must not leave the wallet half connected: the next refresh fills the numbers in.
     await refresh().catch((e) => { console.error(e); say(text(e)); });
   });

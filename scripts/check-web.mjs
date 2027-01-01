@@ -290,6 +290,19 @@ async function live() {
   assert.equal(await sent() - sentBefore, 2, 'a double press sent a transaction twice');
   assert.equal(await v.read.seatsTaken(), 1);
 
+  // The wallet switches account while the node is silent: the first account's seat must not be shown as the second's.
+  await p.waitForSelector('#leave:not([hidden])');
+  const quiet = problems.length; // the failed read is logged to the console, as it should
+  fail.add('eth_call');
+  await be(h2);
+  await until('Could not reach the node');
+  assert.doesNotMatch(await p.words('#seat-text'), /holds seat/, 'the last account\u2019s seat stayed up');
+  assert.ok(await p.$eval('#leave', (e) => e.hidden), 'Leave stayed up for an account whose seat was never read');
+  fail.delete('eth_call');
+  problems.length = quiet;
+  await be(h1);
+  await p.waitForSelector('#leave:not([hidden])');
+
   // A second holder sits down from another page: this one only gives the seat code and the allowance.
   await be(h2);
   await p.waitForSelector('#sit:not([hidden])');
